@@ -5,6 +5,22 @@
     A physically accurate, interactive <strong>2D Projectile Motion Simulator</strong> powered by
     <strong>PySide6</strong>, <strong>PyQtGraph</strong>, and a <strong>4th-Order Runge-Kutta (RK4)</strong> physics engine.
   </p>
+
+  <p>
+    <a href="https://github.com/alim0820/projectile-motion-simulator/releases/latest">
+      <img src="https://img.shields.io/github/v/release/alim0820/projectile-motion-simulator?style=for-the-badge&logo=github&color=2563EB" alt="Latest Release" />
+    </a>
+    <a href="https://github.com/alim0820/projectile-motion-simulator/actions/workflows/release.yml">
+      <img src="https://img.shields.io/github/actions/workflow/status/alim0820/projectile-motion-simulator/release.yml?branch=master&style=for-the-badge&logo=githubactions&logoColor=white&label=Build" alt="Build Status" />
+    </a>
+    <a href="https://github.com/alim0820/projectile-motion-simulator/releases">
+      <img src="https://img.shields.io/github/downloads/alim0820/projectile-motion-simulator/total?style=for-the-badge&color=059669" alt="Total Downloads" />
+    </a>
+    <a href="https://github.com/alim0820/projectile-motion-simulator/blob/master/LICENSE">
+      <img src="https://img.shields.io/github/license/alim0820/projectile-motion-simulator?style=for-the-badge&color=F59E0B" alt="License" />
+    </a>
+    <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+" />
+  </p>
 </div>
 
 ---
@@ -12,26 +28,20 @@
 ## Downloads
 
 <!-- DOWNLOAD_TABLE_START -->
-**Latest Release** — Choose the build matching your operating system, CPU architecture, and package type:
+**Latest Release** — Pick your OS and CPU architecture:
 
-| Operating System | Architecture | Type | Download |
+| Platform | Architecture | Installer | Portable |
 | --- | --- | --- | --- |
-| Windows | x64 (AMD64) | Installer (`.exe`) | [ProjectileMotionStudio-windows-x64-setup.exe](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-windows-x64-setup.exe) |
-| Windows | x64 (AMD64) | Portable (`.exe`) | [ProjectileMotionStudio-windows-x64-portable.exe](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-windows-x64-portable.exe) |
-| Windows | ARM64 | Installer (`.exe`) | [ProjectileMotionStudio-windows-arm64-setup.exe](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-windows-arm64-setup.exe) |
-| Windows | ARM64 | Portable (`.exe`) | [ProjectileMotionStudio-windows-arm64-portable.exe](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-windows-arm64-portable.exe) |
-| Linux (Debian / Ubuntu / Mint) | x64 (`amd64`) | Installer (`.deb`) | [ProjectileMotionStudio-linux-amd64.deb](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-amd64.deb) |
-| Linux (Debian / Ubuntu / Mint) | ARM64 (`arm64`) | Installer (`.deb`) | [ProjectileMotionStudio-linux-arm64.deb](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-arm64.deb) |
-| Linux (Fedora / RHEL / openSUSE) | x64 (`x86_64`) | Installer (`.rpm`) | [ProjectileMotionStudio-linux-amd64.rpm](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-amd64.rpm) |
-| Linux (Fedora / RHEL / openSUSE) | ARM64 (`aarch64`) | Installer (`.rpm`) | [ProjectileMotionStudio-linux-arm64.rpm](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-arm64.rpm) |
-| Linux (Arch / Manjaro) | x64 (`x86_64`) | Installer (`.pkg.tar.zst`) | [ProjectileMotionStudio-linux-amd64.pkg.tar.zst](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-amd64.pkg.tar.zst) |
-| Linux (Arch / Manjaro) | ARM64 (`aarch64`) | Installer (`.pkg.tar.zst`) | [ProjectileMotionStudio-linux-arm64.pkg.tar.zst](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-arm64.pkg.tar.zst) |
-| Linux (Universal) | x64 (`amd64`) | Portable (`.tar.gz`) | [ProjectileMotionStudio-linux-amd64-portable.tar.gz](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-amd64-portable.tar.gz) |
-| Linux (Universal) | ARM64 (`arm64`) | Portable (`.tar.gz`) | [ProjectileMotionStudio-linux-arm64-portable.tar.gz](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-arm64-portable.tar.gz) |
-| macOS | Apple Silicon (`arm64`) | Installer (`.dmg`) | [ProjectileMotionStudio-macos-arm64.dmg](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-macos-arm64.dmg) |
-| macOS | Apple Silicon (`arm64`) | Portable (`.zip`) | [ProjectileMotionStudio-macos-arm64-portable.zip](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-macos-arm64-portable.zip) |
-| macOS | Intel (`x64`) | Installer (`.dmg`) | [ProjectileMotionStudio-macos-x64.dmg](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-macos-x64.dmg) |
-| macOS | Intel (`x64`) | Portable (`.zip`) | [ProjectileMotionStudio-macos-x64-portable.zip](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-macos-x64-portable.zip) |
+| ![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white) | `x64` (AMD64) | [![Installer_.exe](https://img.shields.io/badge/Installer_.exe-2563EB?style=flat-square&logo=windows&logoColor=white)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-windows-x64-setup.exe) | [![Portable_.exe](https://img.shields.io/badge/Portable_.exe-059669?style=flat-square)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-windows-x64-portable.exe) |
+| ![Windows](https://img.shields.io/badge/Windows-0078D6?style=flat-square&logo=windows&logoColor=white) | `ARM64` | [![Installer_.exe](https://img.shields.io/badge/Installer_.exe-2563EB?style=flat-square&logo=windows&logoColor=white)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-windows-arm64-setup.exe) | [![Portable_.exe](https://img.shields.io/badge/Portable_.exe-059669?style=flat-square)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-windows-arm64-portable.exe) |
+| ![Ubuntu / Debian](https://img.shields.io/badge/Ubuntu_%2F_Debian-E95420?style=flat-square&logo=ubuntu&logoColor=white) | `x64` (amd64) | [![Package_.deb](https://img.shields.io/badge/Package_.deb-D70A53?style=flat-square&logo=debian&logoColor=white)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-amd64.deb) | [![Portable_.tar.gz](https://img.shields.io/badge/Portable_.tar.gz-059669?style=flat-square&logo=linux&logoColor=white)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-amd64-portable.tar.gz) |
+| ![Ubuntu / Debian](https://img.shields.io/badge/Ubuntu_%2F_Debian-E95420?style=flat-square&logo=ubuntu&logoColor=white) | `ARM64` (arm64) | [![Package_.deb](https://img.shields.io/badge/Package_.deb-D70A53?style=flat-square&logo=debian&logoColor=white)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-arm64.deb) | [![Portable_.tar.gz](https://img.shields.io/badge/Portable_.tar.gz-059669?style=flat-square&logo=linux&logoColor=white)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-arm64-portable.tar.gz) |
+| ![Fedora / RHEL](https://img.shields.io/badge/Fedora_%2F_RHEL-51A2DA?style=flat-square&logo=fedora&logoColor=white) | `x64` (x86_64) | [![Package_.rpm](https://img.shields.io/badge/Package_.rpm-294172?style=flat-square&logo=redhat&logoColor=white)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-amd64.rpm) | [![Portable_.tar.gz](https://img.shields.io/badge/Portable_.tar.gz-059669?style=flat-square&logo=linux&logoColor=white)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-amd64-portable.tar.gz) |
+| ![Fedora / RHEL](https://img.shields.io/badge/Fedora_%2F_RHEL-51A2DA?style=flat-square&logo=fedora&logoColor=white) | `ARM64` (aarch64) | [![Package_.rpm](https://img.shields.io/badge/Package_.rpm-294172?style=flat-square&logo=redhat&logoColor=white)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-arm64.rpm) | [![Portable_.tar.gz](https://img.shields.io/badge/Portable_.tar.gz-059669?style=flat-square&logo=linux&logoColor=white)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-arm64-portable.tar.gz) |
+| ![Arch / Manjaro](https://img.shields.io/badge/Arch_%2F_Manjaro-1793D1?style=flat-square&logo=archlinux&logoColor=white) | `x64` (x86_64) | [![Package_.pkg.tar.zst](https://img.shields.io/badge/Package_.pkg.tar.zst-1793D1?style=flat-square&logo=archlinux&logoColor=white)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-amd64.pkg.tar.zst) | [![Portable_.tar.gz](https://img.shields.io/badge/Portable_.tar.gz-059669?style=flat-square&logo=linux&logoColor=white)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-amd64-portable.tar.gz) |
+| ![Arch / Manjaro](https://img.shields.io/badge/Arch_%2F_Manjaro-1793D1?style=flat-square&logo=archlinux&logoColor=white) | `ARM64` (aarch64) | [![Package_.pkg.tar.zst](https://img.shields.io/badge/Package_.pkg.tar.zst-1793D1?style=flat-square&logo=archlinux&logoColor=white)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-arm64.pkg.tar.zst) | [![Portable_.tar.gz](https://img.shields.io/badge/Portable_.tar.gz-059669?style=flat-square&logo=linux&logoColor=white)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-arm64-portable.tar.gz) |
+| ![macOS](https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white) | `Apple Silicon` (arm64) | [![Installer_.dmg](https://img.shields.io/badge/Installer_.dmg-2563EB?style=flat-square&logo=apple&logoColor=white)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-macos-arm64.dmg) | [![Portable_.zip](https://img.shields.io/badge/Portable_.zip-059669?style=flat-square)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-macos-arm64-portable.zip) |
+| ![macOS](https://img.shields.io/badge/macOS-000000?style=flat-square&logo=apple&logoColor=white) | `Intel` (x64) | [![Installer_.dmg](https://img.shields.io/badge/Installer_.dmg-2563EB?style=flat-square&logo=apple&logoColor=white)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-macos-x64.dmg) | [![Portable_.zip](https://img.shields.io/badge/Portable_.zip-059669?style=flat-square)](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-macos-x64-portable.zip) |
 <!-- DOWNLOAD_TABLE_END -->
 
 > **Note:** This table is automatically updated on every release by GitHub Actions.
@@ -124,30 +134,45 @@ If you'd like to improve the physics model, UI/UX, or packaging:
 
 This simulator models a spherical projectile of mass $m$, diameter $d$, cross-sectional area $A = \pi (d/2)^2$, and volume $V = \frac{4}{3}\pi (d/2)^3$ under the combined action of gravity, buoyancy, aerodynamic drag, wind, and Magnus spin:
 
-$$\vec{a} = \vec{g}(y) + \frac{\rho(y) V}{m}\bigl(-\vec{g}(y)\bigr) - \frac{1}{2m}\rho(y) C_d A |\vec{v}_{\text{rel}}|\,\vec{v}_{\text{rel}} + \frac{1}{2m}\rho(y) C_L A |\vec{v}_{\text{rel}}|\,(\hat{\omega} \times \vec{v}_{\text{rel}})$$
+$$\vec{a} = \vec{g}(y) - \frac{\rho(y) V}{m}\vec{g}(y) - \frac{1}{2m}\rho(y) C_d A \lvert\vec{v}_{\mathrm{rel}}\rvert \vec{v}_{\mathrm{rel}} + \frac{1}{2m}\rho(y) C_L A \lvert\vec{v}_{\mathrm{rel}}\rvert (\hat{\omega} \times \vec{v}_{\mathrm{rel}})$$
 
 ### 1. International Standard Atmosphere (ISA)
-Air density $\rho(y)$ varies with altitude $y$:
-- **Troposphere ($0 \le y \le 11{,}000\text{ m}$):**
-  $$T(y) = T_0 - L y, \qquad P(y) = P_0 \left(\frac{T(y)}{T_0}\right)^{\frac{g_0 M}{R L}}, \qquad \rho(y) = \frac{P(y) M}{R T(y)}$$
-  with $T_0 = 288.15\text{ K}$, $L = 0.0065\text{ K/m}$, $P_0 = 101{,}325\text{ Pa}$, $M = 0.0289644\text{ kg/mol}$.
-- **Lower Stratosphere ($11{,}000 < y \le 20{,}000\text{ m}$):** Isothermal at $T_{11} = 216.65\text{ K}$ with exponential density decay.
+
+Air density $\rho(y)$ decreases naturally with altitude $y$ across the troposphere ($0 \le y \le 11{,}000\text{ m}$):
+
+$$T(y) = T_0 - L y, \qquad P(y) = P_0 \left(\frac{T(y)}{T_0}\right)^{\frac{g_0 M}{R L}}, \qquad \rho(y) = \frac{P(y) M}{R T(y)}$$
+
+where $T_0 = 288.15\text{ K}$, $L = 0.0065\text{ K/m}$, $P_0 = 101{,}325\text{ Pa}$, and $M = 0.0289644\text{ kg/mol}$. Above $11{,}000\text{ m}$ (lower stratosphere), temperature stays isothermal at $T_{11} = 216.65\text{ K}$ with exponential density decay.
 
 ### 2. Quadratic Aerodynamic Drag & Wind
-Relative velocity with respect to the moving air mass is $\vec{v}_{\text{rel}} = (v_x - w_x, \; v_y - w_y)$. The drag force always opposes $\vec{v}_{\text{rel}}$ and scales with $|\vec{v}_{\text{rel}}|^2$:
-$$\vec{F}_d = -\frac{1}{2}\rho(y) C_d A |\vec{v}_{\text{rel}}|\,\vec{v}_{\text{rel}}$$
+
+The relative velocity with respect to the moving air mass is $\vec{v}_{\mathrm{rel}} = (v_x - w_x, v_y - w_y)$. The drag force opposes $\vec{v}_{\mathrm{rel}}$ and scales with the square of relative speed:
+
+$$\vec{F}_d = -\frac{1}{2}\rho(y) C_d A \lvert\vec{v}_{\mathrm{rel}}\rvert \vec{v}_{\mathrm{rel}}$$
 
 ### 3. Magnus Effect (Spin-Induced Lift)
-A spinning projectile ($\omega$ in rad/s around the $z$-axis) deflects air and experiences a force perpendicular to $\vec{v}_{\text{rel}}$:
-$$\vec{F}_M = \frac{1}{2}\rho(y) C_L A |\vec{v}_{\text{rel}}|\,(-v_{\text{rel},y}, \; v_{\text{rel},x}), \qquad C_L = \min\left(0.6, \; 1.5\frac{|\omega| r}{|\vec{v}_{\text{rel}}|}\right)$$
-Backspin ($\omega > 0$) generates upward lift; topspin ($\omega < 0$) drives the projectile downward.
+
+A spinning projectile ($\omega$ in rad/s around the $z$-axis) deflects air and experiences a lift force perpendicular to $\vec{v}_{\mathrm{rel}}$:
+
+$$\vec{F}_M = \frac{1}{2}\rho(y) C_L A \lvert\vec{v}_{\mathrm{rel}}\rvert (-v_{\mathrm{rel},y}, v_{\mathrm{rel},x}), \qquad C_L = \min\left(0.6, 1.5\frac{\lvert\omega\rvert r}{\lvert\vec{v}_{\mathrm{rel}}\rvert}\right)$$
+
+Backspin ($\omega > 0$) generates upward lift and extends range; topspin ($\omega < 0$) drives the projectile downward.
 
 ### 4. Archimedes Buoyancy & Inverse-Square Gravity
-- **Buoyancy:** $\vec{F}_b = \rho(y) V g(y)\,\hat{y}$, opposing gravity.
-- **Altitude-Dependent Gravity:** Optionally models Newton's inverse-square law $g(y) = g_0 \left(\frac{R}{R + y}\right)^2$, with corresponding gravitational potential energy $U(y) = m g_0 \frac{R y}{R + y}$.
+
+Buoyancy opposes gravity proportionally to the displaced air mass:
+
+$$\vec{F}_b = -\rho(y) V \vec{g}(y)$$
+
+When altitude-dependent gravity is enabled, gravitational acceleration follows Newton's inverse-square law:
+
+$$g(y) = g_0 \left(\frac{R}{R + y}\right)^2, \qquad U(y) = m g_0 \frac{R y}{R + y}$$
 
 ### 5. Mechanical Energy & Drag Dissipation
-At every instant, kinetic energy $K = \frac{1}{2}m(v_x^2 + v_y^2)$, potential energy $U(y)$, and total mechanical energy $E = K + U$ are tracked, reporting total energy lost $\Delta E_{\text{drag}} = E_0 - E_{\text{impact}}$.
+
+At every instant, kinetic energy $K = \frac{1}{2}m(v_x^2 + v_y^2)$, potential energy $U(y)$, and total mechanical energy $E = K + U$ are tracked, reporting total energy lost to aerodynamic drag:
+
+$$\Delta E_{\mathrm{drag}} = E_0 - E_{\mathrm{impact}}$$
 
 ---
 

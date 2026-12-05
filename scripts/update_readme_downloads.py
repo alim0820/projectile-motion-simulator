@@ -1,4 +1,4 @@
-"""Generate the download table for GitHub Releases and update README.md."""
+"""Generate a user-friendly Shields.io download table for GitHub Releases and README.md."""
 
 from __future__ import annotations
 
@@ -11,42 +11,106 @@ START_MARKER = "<!-- DOWNLOAD_TABLE_START -->"
 END_MARKER = "<!-- DOWNLOAD_TABLE_END -->"
 
 
+def _badge(label: str, color: str, logo: str = "", logo_color: str = "white") -> str:
+    """Build a Shields.io static badge image URL."""
+    url = f"https://img.shields.io/badge/{label}-{color}?style=flat-square"
+    if logo:
+        url += f"&logo={logo}&logoColor={logo_color}"
+    return url
+
+
+def _link_badge(text: str, color: str, href: str, logo: str = "") -> str:
+    """Build a clickable Markdown Shields.io badge."""
+    img = _badge(text, color, logo=logo)
+    return f"[![{text}]({img})]({href})"
+
+
 def build_download_table(tag: str) -> str:
-    """Build a Markdown download table pointing to the given release tag (or 'latest')."""
+    """Build a clean, badge-based Markdown download table for the given release tag."""
     if tag == "latest":
         base = f"{REPO_URL}/releases/latest/download"
-        version_note = "**Latest Release**"
+        version_note = "**Latest Release** — Pick your OS and CPU architecture:"
     else:
         base = f"{REPO_URL}/releases/download/{tag}"
-        version_note = f"**Release `{tag}`**"
+        version_note = f"**Release `{tag}`** — Pick your OS and CPU architecture:"
+
+    win = f"![Windows]({_badge('Windows', '0078D6', 'windows')})"
+    ubuntu = f"![Ubuntu / Debian]({_badge('Ubuntu_%2F_Debian', 'E95420', 'ubuntu')})"
+    fedora = f"![Fedora / RHEL]({_badge('Fedora_%2F_RHEL', '51A2DA', 'fedora')})"
+    arch = f"![Arch / Manjaro]({_badge('Arch_%2F_Manjaro', '1793D1', 'archlinux')})"
+    macos = f"![macOS]({_badge('macOS', '000000', 'apple')})"
 
     rows = [
-        ("Windows", "x64 (AMD64)", "Installer (`.exe`)", f"[ProjectileMotionStudio-windows-x64-setup.exe]({base}/ProjectileMotionStudio-windows-x64-setup.exe)"),
-        ("Windows", "x64 (AMD64)", "Portable (`.exe`)", f"[ProjectileMotionStudio-windows-x64-portable.exe]({base}/ProjectileMotionStudio-windows-x64-portable.exe)"),
-        ("Windows", "ARM64", "Installer (`.exe`)", f"[ProjectileMotionStudio-windows-arm64-setup.exe]({base}/ProjectileMotionStudio-windows-arm64-setup.exe)"),
-        ("Windows", "ARM64", "Portable (`.exe`)", f"[ProjectileMotionStudio-windows-arm64-portable.exe]({base}/ProjectileMotionStudio-windows-arm64-portable.exe)"),
-        ("Linux (Debian / Ubuntu / Mint)", "x64 (`amd64`)", "Installer (`.deb`)", f"[ProjectileMotionStudio-linux-amd64.deb]({base}/ProjectileMotionStudio-linux-amd64.deb)"),
-        ("Linux (Debian / Ubuntu / Mint)", "ARM64 (`arm64`)", "Installer (`.deb`)", f"[ProjectileMotionStudio-linux-arm64.deb]({base}/ProjectileMotionStudio-linux-arm64.deb)"),
-        ("Linux (Fedora / RHEL / openSUSE)", "x64 (`x86_64`)", "Installer (`.rpm`)", f"[ProjectileMotionStudio-linux-amd64.rpm]({base}/ProjectileMotionStudio-linux-amd64.rpm)"),
-        ("Linux (Fedora / RHEL / openSUSE)", "ARM64 (`aarch64`)", "Installer (`.rpm`)", f"[ProjectileMotionStudio-linux-arm64.rpm]({base}/ProjectileMotionStudio-linux-arm64.rpm)"),
-        ("Linux (Arch / Manjaro)", "x64 (`x86_64`)", "Installer (`.pkg.tar.zst`)", f"[ProjectileMotionStudio-linux-amd64.pkg.tar.zst]({base}/ProjectileMotionStudio-linux-amd64.pkg.tar.zst)"),
-        ("Linux (Arch / Manjaro)", "ARM64 (`aarch64`)", "Installer (`.pkg.tar.zst`)", f"[ProjectileMotionStudio-linux-arm64.pkg.tar.zst]({base}/ProjectileMotionStudio-linux-arm64.pkg.tar.zst)"),
-        ("Linux (Universal)", "x64 (`amd64`)", "Portable (`.tar.gz`)", f"[ProjectileMotionStudio-linux-amd64-portable.tar.gz]({base}/ProjectileMotionStudio-linux-amd64-portable.tar.gz)"),
-        ("Linux (Universal)", "ARM64 (`arm64`)", "Portable (`.tar.gz`)", f"[ProjectileMotionStudio-linux-arm64-portable.tar.gz]({base}/ProjectileMotionStudio-linux-arm64-portable.tar.gz)"),
-        ("macOS", "Apple Silicon (`arm64`)", "Installer (`.dmg`)", f"[ProjectileMotionStudio-macos-arm64.dmg]({base}/ProjectileMotionStudio-macos-arm64.dmg)"),
-        ("macOS", "Apple Silicon (`arm64`)", "Portable (`.zip`)", f"[ProjectileMotionStudio-macos-arm64-portable.zip]({base}/ProjectileMotionStudio-macos-arm64-portable.zip)"),
-        ("macOS", "Intel (`x64`)", "Installer (`.dmg`)", f"[ProjectileMotionStudio-macos-x64.dmg]({base}/ProjectileMotionStudio-macos-x64.dmg)"),
-        ("macOS", "Intel (`x64`)", "Portable (`.zip`)", f"[ProjectileMotionStudio-macos-x64-portable.zip]({base}/ProjectileMotionStudio-macos-x64-portable.zip)"),
+        (
+            win,
+            "`x64` (AMD64)",
+            _link_badge("Installer_.exe", "2563EB", f"{base}/ProjectileMotionStudio-windows-x64-setup.exe", "windows"),
+            _link_badge("Portable_.exe", "059669", f"{base}/ProjectileMotionStudio-windows-x64-portable.exe"),
+        ),
+        (
+            win,
+            "`ARM64`",
+            _link_badge("Installer_.exe", "2563EB", f"{base}/ProjectileMotionStudio-windows-arm64-setup.exe", "windows"),
+            _link_badge("Portable_.exe", "059669", f"{base}/ProjectileMotionStudio-windows-arm64-portable.exe"),
+        ),
+        (
+            ubuntu,
+            "`x64` (amd64)",
+            _link_badge("Package_.deb", "D70A53", f"{base}/ProjectileMotionStudio-linux-amd64.deb", "debian"),
+            _link_badge("Portable_.tar.gz", "059669", f"{base}/ProjectileMotionStudio-linux-amd64-portable.tar.gz", "linux"),
+        ),
+        (
+            ubuntu,
+            "`ARM64` (arm64)",
+            _link_badge("Package_.deb", "D70A53", f"{base}/ProjectileMotionStudio-linux-arm64.deb", "debian"),
+            _link_badge("Portable_.tar.gz", "059669", f"{base}/ProjectileMotionStudio-linux-arm64-portable.tar.gz", "linux"),
+        ),
+        (
+            fedora,
+            "`x64` (x86_64)",
+            _link_badge("Package_.rpm", "294172", f"{base}/ProjectileMotionStudio-linux-amd64.rpm", "redhat"),
+            _link_badge("Portable_.tar.gz", "059669", f"{base}/ProjectileMotionStudio-linux-amd64-portable.tar.gz", "linux"),
+        ),
+        (
+            fedora,
+            "`ARM64` (aarch64)",
+            _link_badge("Package_.rpm", "294172", f"{base}/ProjectileMotionStudio-linux-arm64.rpm", "redhat"),
+            _link_badge("Portable_.tar.gz", "059669", f"{base}/ProjectileMotionStudio-linux-arm64-portable.tar.gz", "linux"),
+        ),
+        (
+            arch,
+            "`x64` (x86_64)",
+            _link_badge("Package_.pkg.tar.zst", "1793D1", f"{base}/ProjectileMotionStudio-linux-amd64.pkg.tar.zst", "archlinux"),
+            _link_badge("Portable_.tar.gz", "059669", f"{base}/ProjectileMotionStudio-linux-amd64-portable.tar.gz", "linux"),
+        ),
+        (
+            arch,
+            "`ARM64` (aarch64)",
+            _link_badge("Package_.pkg.tar.zst", "1793D1", f"{base}/ProjectileMotionStudio-linux-arm64.pkg.tar.zst", "archlinux"),
+            _link_badge("Portable_.tar.gz", "059669", f"{base}/ProjectileMotionStudio-linux-arm64-portable.tar.gz", "linux"),
+        ),
+        (
+            macos,
+            "`Apple Silicon` (arm64)",
+            _link_badge("Installer_.dmg", "2563EB", f"{base}/ProjectileMotionStudio-macos-arm64.dmg", "apple"),
+            _link_badge("Portable_.zip", "059669", f"{base}/ProjectileMotionStudio-macos-arm64-portable.zip"),
+        ),
+        (
+            macos,
+            "`Intel` (x64)",
+            _link_badge("Installer_.dmg", "2563EB", f"{base}/ProjectileMotionStudio-macos-x64.dmg", "apple"),
+            _link_badge("Portable_.zip", "059669", f"{base}/ProjectileMotionStudio-macos-x64-portable.zip"),
+        ),
     ]
 
     lines = [
-        f"{version_note} — Choose the build matching your operating system, CPU architecture, and package type:",
+        version_note,
         "",
-        "| Operating System | Architecture | Type | Download |",
+        "| Platform | Architecture | Installer | Portable |",
         "| --- | --- | --- | --- |",
     ]
-    for os_name, arch, pkg_type, link in rows:
-        lines.append(f"| {os_name} | {arch} | {pkg_type} | {link} |")
+    for platform, cpu_arch, installer, portable in rows:
+        lines.append(f"| {platform} | {cpu_arch} | {installer} | {portable} |")
     return "\n".join(lines)
 
 

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Projectile Motion Studio
+Comment=Realistic 2D Projectile Motion Simulator (RK4, ISA Atmosphere, Drag, Magnus)
+Exec=projectile-motion-studio
+Icon=projectile-motion-studio
+Terminal=false
+Categories=Science;Education;Physics;
+Keywords=physics;projectile;simulation;kinematics;aerodynamics;
+StartupWMClass=Projectile Motion Studio

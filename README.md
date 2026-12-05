@@ -12,26 +12,26 @@
 ## Downloads
 
 <!-- DOWNLOAD_TABLE_START -->
-**Latest Release** — Choose the build matching your operating system, CPU architecture, and package type:
+**Release `v1.0.2`** — Choose the build matching your operating system, CPU architecture, and package type:
 
 | Operating System | Architecture | Type | Download |
 | --- | --- | --- | --- |
-| Windows | x64 (AMD64) | Installer (`.exe`) | [ProjectileMotionStudio-windows-x64-setup.exe](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-windows-x64-setup.exe) |
-| Windows | x64 (AMD64) | Portable (`.exe`) | [ProjectileMotionStudio-windows-x64-portable.exe](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-windows-x64-portable.exe) |
-| Windows | ARM64 | Installer (`.exe`) | [ProjectileMotionStudio-windows-arm64-setup.exe](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-windows-arm64-setup.exe) |
-| Windows | ARM64 | Portable (`.exe`) | [ProjectileMotionStudio-windows-arm64-portable.exe](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-windows-arm64-portable.exe) |
-| Linux (Debian / Ubuntu / Mint) | x64 (`amd64`) | Installer (`.deb`) | [ProjectileMotionStudio-linux-amd64.deb](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-amd64.deb) |
-| Linux (Debian / Ubuntu / Mint) | ARM64 (`arm64`) | Installer (`.deb`) | [ProjectileMotionStudio-linux-arm64.deb](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-arm64.deb) |
-| Linux (Fedora / RHEL / openSUSE) | x64 (`x86_64`) | Installer (`.rpm`) | [ProjectileMotionStudio-linux-amd64.rpm](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-amd64.rpm) |
-| Linux (Fedora / RHEL / openSUSE) | ARM64 (`aarch64`) | Installer (`.rpm`) | [ProjectileMotionStudio-linux-arm64.rpm](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-arm64.rpm) |
-| Linux (Arch / Manjaro) | x64 (`x86_64`) | Installer (`.pkg.tar.zst`) | [ProjectileMotionStudio-linux-amd64.pkg.tar.zst](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-amd64.pkg.tar.zst) |
-| Linux (Arch / Manjaro) | ARM64 (`aarch64`) | Installer (`.pkg.tar.zst`) | [ProjectileMotionStudio-linux-arm64.pkg.tar.zst](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-arm64.pkg.tar.zst) |
-| Linux (Universal) | x64 (`amd64`) | Portable (`.tar.gz`) | [ProjectileMotionStudio-linux-amd64-portable.tar.gz](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-amd64-portable.tar.gz) |
-| Linux (Universal) | ARM64 (`arm64`) | Portable (`.tar.gz`) | [ProjectileMotionStudio-linux-arm64-portable.tar.gz](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-linux-arm64-portable.tar.gz) |
-| macOS | Apple Silicon (`arm64`) | Installer (`.dmg`) | [ProjectileMotionStudio-macos-arm64.dmg](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-macos-arm64.dmg) |
-| macOS | Apple Silicon (`arm64`) | Portable (`.zip`) | [ProjectileMotionStudio-macos-arm64-portable.zip](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-macos-arm64-portable.zip) |
-| macOS | Intel (`x64`) | Installer (`.dmg`) | [ProjectileMotionStudio-macos-x64.dmg](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-macos-x64.dmg) |
-| macOS | Intel (`x64`) | Portable (`.zip`) | [ProjectileMotionStudio-macos-x64-portable.zip](https://github.com/alim0820/projectile-motion-simulator/releases/latest/download/ProjectileMotionStudio-macos-x64-portable.zip) |
+| Windows | x64 (AMD64) | Installer (`.exe`) | [ProjectileMotionStudio-windows-x64-setup.exe](https://github.com/alim0820/projectile-motion-simulator/releases/download/v1.0.2/ProjectileMotionStudio-windows-x64-setup.exe) |
+| Windows | x64 (AMD64) | Portable (`.exe`) | [ProjectileMotionStudio-windows-x64-portable.exe](https://github.com/alim0820/projectile-motion-simulator/releases/download/v1.0.2/ProjectileMotionStudio-windows-x64-portable.exe) |
+| Windows | ARM64 | Installer (`.exe`) | [ProjectileMotionStudio-windows-arm64-setup.exe](https://github.com/alim0820/projectile-motion-simulator/releases/download/v1.0.2/ProjectileMotionStudio-windows-arm64-setup.exe) |
+| Windows | ARM64 | Portable (`.exe`) | [ProjectileMotionStudio-windows-arm64-portable.exe](https://github.com/alim0820/projectile-motion-simulator/releases/download/v1.0.2/ProjectileMotionStudio-windows-arm64-portable.exe) |
+| Linux (Debian / Ubuntu / Mint) | x64 (`amd64`) | Installer (`.deb`) | [ProjectileMotionStudio-linux-amd64.deb](https://github.com/alim0820/projectile-motion-simulator/releases/download/v1.0.2/ProjectileMotionStudio-linux-amd64.deb) |
+| Linux (Debian / Ubuntu / Mint) | ARM64 (`arm64`) | Installer (`.deb`) | [ProjectileMotionStudio-linux-arm64.deb](https://github.com/alim0820/projectile-motion-simulator/releases/download/v1.0.2/ProjectileMotionStudio-linux-arm64.deb) |
+| Linux (Fedora / RHEL / openSUSE) | x64 (`x86_64`) | Installer (`.rpm`) | [ProjectileMotionStudio-linux-amd64.rpm](https://github.com/alim0820/projectile-motion-simulator/releases/download/v1.0.2/ProjectileMotionStudio-linux-amd64.rpm) |
+| Linux (Fedora / RHEL / openSUSE) | ARM64 (`aarch64`) | Installer (`.rpm`) | [ProjectileMotionStudio-linux-arm64.rpm](https://github.com/alim0820/projectile-motion-simulator/releases/download/v1.0.2/ProjectileMotionStudio-linux-arm64.rpm) |
+| Linux (Arch / Manjaro) | x64 (`x86_64`) | Installer (`.pkg.tar.zst`) | [ProjectileMotionStudio-linux-amd64.pkg.tar.zst](https://github.com/alim0820/projectile-motion-simulator/releases/download/v1.0.2/ProjectileMotionStudio-linux-amd64.pkg.tar.zst) |
+| Linux (Arch / Manjaro) | ARM64 (`aarch64`) | Installer (`.pkg.tar.zst`) | [ProjectileMotionStudio-linux-arm64.pkg.tar.zst](https://github.com/alim0820/projectile-motion-simulator/releases/download/v1.0.2/ProjectileMotionStudio-linux-arm64.pkg.tar.zst) |
+| Linux (Universal) | x64 (`amd64`) | Portable (`.tar.gz`) | [ProjectileMotionStudio-linux-amd64-portable.tar.gz](https://github.com/alim0820/projectile-motion-simulator/releases/download/v1.0.2/ProjectileMotionStudio-linux-amd64-portable.tar.gz) |
+| Linux (Universal) | ARM64 (`arm64`) | Portable (`.tar.gz`) | [ProjectileMotionStudio-linux-arm64-portable.tar.gz](https://github.com/alim0820/projectile-motion-simulator/releases/download/v1.0.2/ProjectileMotionStudio-linux-arm64-portable.tar.gz) |
+| macOS | Apple Silicon (`arm64`) | Installer (`.dmg`) | [ProjectileMotionStudio-macos-arm64.dmg](https://github.com/alim0820/projectile-motion-simulator/releases/download/v1.0.2/ProjectileMotionStudio-macos-arm64.dmg) |
+| macOS | Apple Silicon (`arm64`) | Portable (`.zip`) | [ProjectileMotionStudio-macos-arm64-portable.zip](https://github.com/alim0820/projectile-motion-simulator/releases/download/v1.0.2/ProjectileMotionStudio-macos-arm64-portable.zip) |
+| macOS | Intel (`x64`) | Installer (`.dmg`) | [ProjectileMotionStudio-macos-x64.dmg](https://github.com/alim0820/projectile-motion-simulator/releases/download/v1.0.2/ProjectileMotionStudio-macos-x64.dmg) |
+| macOS | Intel (`x64`) | Portable (`.zip`) | [ProjectileMotionStudio-macos-x64-portable.zip](https://github.com/alim0820/projectile-motion-simulator/releases/download/v1.0.2/ProjectileMotionStudio-macos-x64-portable.zip) |
 <!-- DOWNLOAD_TABLE_END -->
 
 > **Note:** This table is automatically updated on every release by GitHub Actions.

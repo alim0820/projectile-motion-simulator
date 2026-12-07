@@ -13,6 +13,7 @@ from src.io_utils import (
     run_parameter_sweep,
     save_config_json,
 )
+from scripts.update_readme_downloads import build_download_table, expected_asset_filenames
 from src.physics import (
     DragModel,
     SimulationConfig,
@@ -105,6 +106,18 @@ class TestIOAndSweeps(unittest.TestCase):
         for _, res, err in outcomes[1:]:
             self.assertIsNone(err)
             self.assertIsNotNone(res)
+
+    def test_release_download_table_reflects_available_assets(self) -> None:
+        all_files = set(expected_asset_filenames())
+        full_table = build_download_table("v1.1.0", available_assets=all_files)
+        self.assertIn("ProjectileMotionStudio-windows-x64-setup.exe", full_table)
+        self.assertNotIn("Unavailable", full_table)
+
+        partial_files = {"ProjectileMotionStudio-windows-x64-portable.exe"}
+        partial_table = build_download_table("v1.1.0", available_assets=partial_files)
+        self.assertIn("ProjectileMotionStudio-windows-x64-portable.exe", partial_table)
+        self.assertIn("Unavailable", partial_table)
+        self.assertNotIn("ProjectileMotionStudio-macos-arm64.dmg", partial_table)
 
 
 if __name__ == "__main__":

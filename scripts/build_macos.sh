@@ -49,6 +49,14 @@ if [[ -d "$OUT_DIR/main.app" && ! -d "$APP_BUNDLE" ]]; then
   mv "$OUT_DIR/main.app" "$APP_BUNDLE"
 fi
 
+echo "Running packaged macOS app self-check..."
+INNER_BIN="$APP_BUNDLE/Contents/MacOS/$APP_NAME"
+if [[ ! -x "$INNER_BIN" ]]; then
+  INNER_BIN="$(find "$APP_BUNDLE/Contents/MacOS" -type f -perm +111 | head -n 1)"
+fi
+QT_QPA_PLATFORM=offscreen "$INNER_BIN" --version
+QT_QPA_PLATFORM=offscreen "$INNER_BIN" --self-check
+
 # Portable ZIP
 PORTABLE_ZIP="$OUT_DIR/ProjectileMotionStudio-macos-$ARCH-portable.zip"
 rm -f "$PORTABLE_ZIP"

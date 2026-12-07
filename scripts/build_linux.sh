@@ -31,6 +31,10 @@ echo "Building Nuitka onefile binary for Linux ($ARCH)..."
   --output-filename="$BIN_NAME" \
   main.py
 
+echo "Running packaged binary self-check..."
+QT_QPA_PLATFORM=offscreen "$OUT_DIR/$BIN_NAME" --version
+QT_QPA_PLATFORM=offscreen "$OUT_DIR/$BIN_NAME" --self-check
+
 # Package portable archive
 rm -rf "$PORTABLE_DIR"
 mkdir -p "$PORTABLE_DIR"

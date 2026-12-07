@@ -37,6 +37,18 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host "Portable executable built: $PortablePath" -ForegroundColor Green
 
+Write-Host "Running packaged executable self-check..." -ForegroundColor Cyan
+$env:QT_QPA_PLATFORM = "offscreen"
+& $PortablePath --version
+if ($LASTEXITCODE -ne 0) {
+    throw "Packaged executable --version check failed with exit code $LASTEXITCODE"
+}
+& $PortablePath --self-check
+if ($LASTEXITCODE -ne 0) {
+    throw "Packaged executable --self-check failed with exit code $LASTEXITCODE"
+}
+Write-Host "Self-check passed!" -ForegroundColor Green
+
 $Iscc = Get-Command iscc -ErrorAction SilentlyContinue
 if (-not $Iscc) {
     $DefaultIscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"

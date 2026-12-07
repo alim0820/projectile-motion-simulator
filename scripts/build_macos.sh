@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-1.0.0}"
+VERSION="${1:-1.1.0}"
 PYTHON_EXE="${PYTHON_EXE:-python3}"
 
 RAW_ARCH="$(uname -m)"
@@ -20,7 +20,7 @@ ICNS_FILE="$OUT_DIR/icon.icns"
 mkdir -p "$OUT_DIR"
 
 # Generate .icns from assets/icon.png using macOS built-in sips & iconutil
-rm -rf "$ICONSET_DIR"
+rm -rf "$ICONSET_DIR" "$APP_BUNDLE" "$OUT_DIR/main.app"
 mkdir -p "$ICONSET_DIR"
 for size in 16 32 128 256 512; do
   sips -z "$size" "$size" assets/icon.png --out "$ICONSET_DIR/icon_${size}x${size}.png" >/dev/null
@@ -29,11 +29,14 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$ICONSET_DIR" -o "$ICNS_FILE"
 
-echo "Building Nuitka onefile app bundle for macOS ($ARCH)..."
+echo "Building Nuitka standalone .app bundle for macOS ($ARCH)..."
 "$PYTHON_EXE" -m nuitka \
-  --onefile \
+  --standalone \
   --assume-yes-for-downloads \
   --enable-plugin=pyside6 \
+  --include-qt-plugins=sensible,styles \
+  --include-module=PySide6.QtOpenGL \
+  --include-module=PySide6.QtOpenGLWidgets \
   --macos-create-app-bundle \
   --macos-app-icon="$ICNS_FILE" \
   --macos-app-name="Projectile Motion Studio" \
@@ -44,15 +47,21 @@ echo "Building Nuitka onefile app bundle for macOS ($ARCH)..."
   --output-filename="$APP_NAME" \
   main.py
 
-# Normalize app bundle path if Nuitka named it main.app
-if [[ -d "$OUT_DIR/main.app" && ! -d "$APP_BUNDLE" ]]; then
-  mv "$OUT_DIR/main.app" "$APP_BUNDLE"
+# Normalize app bundle directory name (Nuitka names the bundle after the entry script or product)
+BUILT_APP="$(find "$OUT_DIR" -maxdepth 1 -type d -name "*.app" | head -n 1)"
+if [[ -z "$BUILT_APP" ]]; then
+  echo "ERROR: No .app bundle produced by Nuitka in $OUT_DIR" >&2
+  ls -la "$OUT_DIR" >&2
+  exit 1
+fi
+if [[ "$BUILT_APP" != "$APP_BUNDLE" ]]; then
+  mv "$BUILT_APP" "$APP_BUNDLE"
 fi
 
 echo "Running packaged macOS app self-check..."
 INNER_BIN="$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 if [[ ! -x "$INNER_BIN" ]]; then
-  INNER_BIN="$(find "$APP_BUNDLE/Contents/MacOS" -type f -perm +111 | head -n 1)"
+  INNER_BIN="$(find "$APP_BUNDLE/Contents/MacOS" -type f -perm -0100 | head -n 1)"
 fi
 QT_QPA_PLATFORM=offscreen "$INNER_BIN" --version
 QT_QPA_PLATFORM=offscreen "$INNER_BIN" --self-check

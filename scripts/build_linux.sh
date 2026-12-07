@@ -24,6 +24,9 @@ echo "Building Nuitka onefile binary for Linux ($ARCH)..."
   --onefile \
   --assume-yes-for-downloads \
   --enable-plugin=pyside6 \
+  --include-qt-plugins=sensible,styles \
+  --include-module=PySide6.QtOpenGL \
+  --include-module=PySide6.QtOpenGLWidgets \
   --linux-icon=assets/icon.png \
   --include-data-dir=assets=assets \
   --nofollow-import-to=PyQt5,PyQt6,PySide2,tkinter,matplotlib,scipy,pandas \

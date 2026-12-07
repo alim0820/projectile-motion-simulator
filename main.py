@@ -13,6 +13,9 @@ os.environ.setdefault("PYQTGRAPH_QT_LIB", "PySide6")
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QFont, QIcon
 from PySide6.QtWidgets import QApplication
+# Explicit imports so Nuitka statically bundles optional OpenGL modules used by pyqtgraph
+import PySide6.QtOpenGL  # noqa: F401
+import PySide6.QtOpenGLWidgets  # noqa: F401
 import pyqtgraph as pg
 
 from src.main_window import MainWindow

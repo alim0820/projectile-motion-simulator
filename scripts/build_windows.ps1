@@ -19,6 +19,9 @@ Write-Host "Building Nuitka onefile binary for Windows ($Arch)..." -ForegroundCo
     --onefile `
     --assume-yes-for-downloads `
     --enable-plugin=pyside6 `
+    --include-qt-plugins=sensible,styles `
+    --include-module=PySide6.QtOpenGL `
+    --include-module=PySide6.QtOpenGLWidgets `
     --windows-console-mode=disable `
     --windows-icon-from-ico=assets/icon.ico `
     --windows-company-name="alim0820" `

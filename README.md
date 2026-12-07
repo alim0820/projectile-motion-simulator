@@ -211,7 +211,7 @@ python -m benchmarks.benchmark_solvers
 
 ---
 
-## Building Standalone Executables (Nuitka `--onefile`)
+## Building Standalone Executables (Nuitka)
 
 Install build dependencies (`nuitka`, `ordered-set`, `zstandard`):
 

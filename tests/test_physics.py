@@ -10,12 +10,14 @@ from src.physics import (
     IntegrationError,
     InvalidConfigError,
     SimulationConfig,
+    SolverMethod,
     TerminationStatus,
     air_density,
     local_gravity,
     run_simulation,
     solve_analytical,
     solve_numerical,
+    solve_rk45,
     validate_config,
 )
 
@@ -313,6 +315,98 @@ class TestPhysicsEngine(unittest.TestCase):
 
         s_tiny = res.state_at(res.times[4] + 5e-12)
         self.assertTrue(all(math.isfinite(v) for v in (s_tiny.x, s_tiny.y, s_tiny.vx, s_tiny.vy, s_tiny.ax, s_tiny.ay)))
+
+    def test_rk45_vacuum_short_and_long_against_analytical(self) -> None:
+        # Short trajectory (~0.02 s)
+        short_cfg = SimulationConfig(
+            speed=0.3, angle_deg=20.0, air_resistance=False, solver=SolverMethod.RK45
+        )
+        exact_short = solve_analytical(short_cfg)
+        rk45_short = solve_rk45(short_cfg)
+        self.assertEqual(rk45_short.solver_used, "rk45")
+        self.assertAlmostEqual(rk45_short.range_x, exact_short.range_x, places=7)
+        self.assertAlmostEqual(rk45_short.flight_time, exact_short.flight_time, places=7)
+
+        # Long trajectory (~100 km range)
+        long_cfg = SimulationConfig(
+            speed=1000.0, angle_deg=45.0, launch_height=200.0, air_resistance=False, solver=SolverMethod.RK45
+        )
+        exact_long = solve_analytical(long_cfg)
+        rk45_long = solve_rk45(long_cfg)
+        self.assertAlmostEqual(rk45_long.range_x, exact_long.range_x, places=3)
+        self.assertAlmostEqual(rk45_long.max_height, exact_long.max_height, places=3)
+        self.assertAlmostEqual(rk45_long.flight_time, exact_long.flight_time, places=5)
+
+    def test_rk45_progressive_tolerance_convergence(self) -> None:
+        base = dict(
+            speed=120.0,
+            angle_deg=42.0,
+            launch_height=15.0,
+            mass=0.145,
+            diameter=0.074,
+            drag_coeff=0.35,
+            wind_x=-6.0,
+            spin_rpm=1800.0,
+            air_resistance=True,
+            isa_atmosphere=True,
+            altitude_gravity=True,
+            solver=SolverMethod.RK45,
+        )
+        ref = solve_rk45(SimulationConfig(**base, rtol=1e-11, atol=1e-13))
+
+        errors = []
+        for rtol, atol in [(1e-3, 1e-5), (1e-5, 1e-7), (1e-7, 1e-9), (1e-9, 1e-11)]:
+            res = solve_rk45(SimulationConfig(**base, rtol=rtol, atol=atol))
+            errors.append(abs(res.range_x - ref.range_x))
+
+        # Tightening tolerances reduces error monotonically toward zero
+        self.assertGreater(errors[0], errors[2])
+        self.assertLess(errors[-1], 1e-6)
+
+        # RK45 default tolerance (rtol=1e-7, atol=1e-9) achieves sub-millimeter agreement
+        # (< 1e-5 relative error) with fine RK4 while using far fewer steps.
+        rk4_base = {k: v for k, v in base.items() if k != "solver"}
+        rk4_fine = solve_numerical(SimulationConfig(**rk4_base, solver=SolverMethod.RK4, fixed_step=0.0005))
+        rk45_def = solve_rk45(SimulationConfig(**base))
+        self.assertLess(rk45_def.steps_taken, rk4_fine.steps_taken // 10)
+        self.assertAlmostEqual(rk45_def.range_x, rk4_fine.range_x, delta=1e-3)
+        self.assertAlmostEqual(rk45_def.max_height, rk4_fine.max_height, delta=1e-3)
+        self.assertAlmostEqual(rk45_def.flight_time, rk4_fine.flight_time, delta=1e-4)
+
+    def test_rk45_tolerance_not_met_and_cancellation(self) -> None:
+        # Impossible tolerance at moderate min_step where state remains bounded -> TOLERANCE_NOT_MET
+        cfg_tol = SimulationConfig(
+            speed=40.0,
+            angle_deg=45.0,
+            mass=0.5,
+            diameter=0.10,
+            drag_coeff=0.47,
+            air_resistance=True,
+            rtol=1e-14,
+            atol=1e-14,
+            min_step=0.05,
+            max_step=0.5,
+            solver=SolverMethod.RK45,
+        )
+        with self.assertRaises(IntegrationError) as ctx:
+            solve_rk45(cfg_tol)
+        self.assertEqual(ctx.exception.status, TerminationStatus.TOLERANCE_NOT_MET)
+
+        # Cancellation callback
+        cfg_cancel = SimulationConfig(speed=500.0, angle_deg=45.0, air_resistance=True, rtol=1e-10, atol=1e-12)
+        with self.assertRaises(IntegrationError) as ctx_cancel:
+            solve_rk45(cfg_cancel, cancel_check=lambda: True)
+        self.assertEqual(ctx_cancel.exception.status, TerminationStatus.CANCELLED)
+
+    def test_near_vertical_and_exact_vertical_launches(self) -> None:
+        for angle in (89.99, 90.0):
+            cfg = SimulationConfig(speed=40.0, angle_deg=angle, air_resistance=True, solver=SolverMethod.RK45)
+            res = run_simulation(cfg)
+            self.assertEqual(res.status, TerminationStatus.IMPACT)
+            self.assertGreater(res.max_height, 0.0)
+            self.assertGreater(res.flight_time, 0.0)
+            if angle == 90.0:
+                self.assertAlmostEqual(res.range_x, 0.0, places=9)
 
 
 if __name__ == "__main__":

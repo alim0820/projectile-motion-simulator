@@ -573,7 +573,8 @@ class MainWindow(QMainWindow):
             f"Flight time: {r.flight_time:.3f} s"
         )
         self.impact_label.setText(
-            f"IMPACT: {r.impact_speed:.2f} m/s @ {r.impact_angle_deg:.1f}°   •   ΔE_drag: {r.energy_lost:.1f} J"
+            f"IMPACT: {r.impact_speed:.2f} m/s @ {r.impact_angle_deg:.1f}°   •   "
+            f"ΔE_mech: {r.mechanical_energy_change:+.1f} J   •   W_drag: {r.drag_work:+.1f} J"
         )
         self._set_status("READY", "ready")
         self.seek(0.0)

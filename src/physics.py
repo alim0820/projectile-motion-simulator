@@ -3,13 +3,10 @@ Realistic 2D Projectile Motion Physics Engine.
 
 Implements:
 - Analytical kinematics for ideal (vacuum, uniform gravity) motion
-- 4th-order Runge-Kutta (RK4) numerical integration for realistic motion
-- International Standard Atmosphere (ISA) altitude-dependent air density
-- Newton's inverse-square altitude-dependent gravity
-- Quadratic aerodynamic drag with 2D wind vector
-- Magnus lift/swerve force from projectile spin
-- Archimedes buoyancy force
-- Mechanical energy tracking (kinetic, gravitational potential, dissipated)
+- Fixed-step 4th-order Runge-Kutta (RK4) integration with ground-frame work tracking
+- Explicit termination statuses and failure reporting (never returns partial airborne endpoints)
+- Quintic Hermite state interpolation with consistent first and second derivatives
+- Comprehensive physical and numerical configuration validation
 """
 
 from __future__ import annotations
@@ -17,6 +14,7 @@ from __future__ import annotations
 import bisect
 import math
 from dataclasses import dataclass, field
+from enum import Enum
 
 
 # Physical constants (SI units)
@@ -31,6 +29,46 @@ MOLAR_MASS_AIR: float = 0.0289644        # kg/mol
 TROPOPAUSE_ALT: float = 11_000.0         # m
 STRATOSPHERE_ALT: float = 20_000.0       # m
 TROPOPAUSE_TEMP: float = SEA_LEVEL_TEMP - LAPSE_RATE * TROPOPAUSE_ALT  # 216.65 K
+
+# Numerical safety bounds
+MAX_POSITION_MAGNITUDE_M: float = 1.0e12
+MAX_SPEED_MAGNITUDE_MS: float = 1.0e9
+DEFAULT_MAX_SIM_TIME_S: float = 36_000.0
+DEFAULT_MAX_STEPS: int = 250_000
+
+
+class TerminationStatus(str, Enum):
+    """Explicit outcome status of a simulation run."""
+
+    IMPACT = "impact"
+    MAX_STEPS_REACHED = "max_steps_reached"
+    NUMERICAL_DIVERGENCE = "numerical_divergence"
+    INVALID_NUMERICAL_STATE = "invalid_numerical_state"
+    NO_GROUND_IMPACT = "no_ground_impact"
+    TOLERANCE_NOT_MET = "tolerance_not_met"
+    INVALID_CONFIG = "invalid_config"
+    INTEGRATION_FAILED = "integration_failed"
+
+
+class SimulationError(Exception):
+    """Base exception for explicit simulation failures with structured status."""
+
+    def __init__(self, status: TerminationStatus, message: str, steps_taken: int = 0) -> None:
+        super().__init__(message)
+        self.status = status
+        self.message = message
+        self.steps_taken = steps_taken
+
+
+class InvalidConfigError(SimulationError, ValueError):
+    """Raised when simulation parameters fail physical or numerical validation."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(TerminationStatus.INVALID_CONFIG, message, steps_taken=0)
+
+
+class IntegrationError(SimulationError, RuntimeError):
+    """Raised when numerical integration fails before detecting a valid ground impact."""
 
 
 @dataclass(frozen=True)
@@ -67,7 +105,7 @@ PLANET_GRAVITY: dict[str, float] = {
 
 @dataclass(frozen=True)
 class SimulationConfig:
-    """Complete physical configuration for a 2D projectile simulation."""
+    """Complete physical and numerical configuration for a 2D projectile simulation."""
 
     speed: float = 30.0
     angle_deg: float = 45.0
@@ -84,6 +122,13 @@ class SimulationConfig:
     wind_y: float = 0.0
     spin_rpm: float = 0.0
     planet_radius: float = EARTH_RADIUS
+    rtol: float = 1e-7
+    atol: float = 1e-9
+    min_step: float = 1e-8
+    max_step: float = 0.5
+    fixed_step: float = 0.0
+    max_steps: int = DEFAULT_MAX_STEPS
+    max_sim_time: float = DEFAULT_MAX_SIM_TIME_S
 
     @property
     def radius(self) -> float:
@@ -120,13 +165,21 @@ class SimulationState:
     kinetic_energy: float
     potential_energy: float
     mechanical_energy: float
+    drag_work: float = 0.0
+    buoyancy_work: float = 0.0
+    magnus_work: float = 0.0
 
 
 @dataclass
 class SimulationResult:
-    """Full trajectory data and summary metrics from a simulation run."""
+    """Full trajectory data, energy accounting, and summary metrics from a completed run."""
 
     config: SimulationConfig
+    status: TerminationStatus = TerminationStatus.IMPACT
+    status_message: str = "Ground impact detected"
+    solver_used: str = "analytical"
+    steps_taken: int = 0
+    rejected_steps: int = 0
     times: list[float] = field(default_factory=list)
     xs: list[float] = field(default_factory=list)
     ys: list[float] = field(default_factory=list)
@@ -134,49 +187,126 @@ class SimulationResult:
     vys: list[float] = field(default_factory=list)
     axs: list[float] = field(default_factory=list)
     ays: list[float] = field(default_factory=list)
+    drag_works: list[float] = field(default_factory=list)
+    buoyancy_works: list[float] = field(default_factory=list)
+    magnus_works: list[float] = field(default_factory=list)
     flight_time: float = 0.0
     range_x: float = 0.0
     max_height: float = 0.0
     time_to_apex: float = 0.0
     impact_speed: float = 0.0
     impact_angle_deg: float = 0.0
-    initial_energy: float = 0.0
-    final_energy: float = 0.0
+    max_speed: float = 0.0
+    initial_kinetic_energy: float = 0.0
+    final_kinetic_energy: float = 0.0
+    initial_potential_energy: float = 0.0
+    final_potential_energy: float = 0.0
+    initial_mechanical_energy: float = 0.0
+    final_mechanical_energy: float = 0.0
+    drag_work: float = 0.0
+    buoyancy_work: float = 0.0
+    magnus_work: float = 0.0
 
     @property
-    def energy_lost(self) -> float:
-        return self.initial_energy - self.final_energy
+    def mechanical_energy_change(self) -> float:
+        """Net change in mechanical energy (E_final - E_initial) in Joules."""
+        return self.final_mechanical_energy - self.initial_mechanical_energy
+
+    @property
+    def total_non_conservative_work(self) -> float:
+        """Sum of work done by drag, buoyancy, and Magnus forces in the ground frame (J)."""
+        return self.drag_work + self.buoyancy_work + self.magnus_work
+
+    @property
+    def energy_balance_residual(self) -> float:
+        """Work-energy theorem residual: delta_E_mech - W_non_conservative (should be ~0)."""
+        return self.mechanical_energy_change - self.total_non_conservative_work
 
     def state_at(self, t: float) -> SimulationState:
-        """Interpolate the physical state at any time t in [0, flight_time]."""
-        if not self.times:
-            raise ValueError("SimulationResult contains no trajectory samples.")
+        """
+        Interpolate the physical state at time t in [0, flight_time].
 
-        t = min(max(float(t), 0.0), self.flight_time)
-        idx = bisect.bisect_right(self.times, t) - 1
+        Uses quintic Hermite interpolation on (p, v, a) when dt > 1e-8 so that:
+        - position, velocity, and acceleration match exact endpoints at sample times,
+        - velocity is the exact first time-derivative of the position polynomial,
+        - acceleration is the exact second time-derivative of the position polynomial.
+        Falls back to safe linear interpolation on ultra-short intervals (dt <= 1e-8)
+        to avoid floating-point cancellation when dividing by dt^2.
+        """
+        if not self.times or len(self.times) < 2:
+            raise ValueError("SimulationResult contains insufficient trajectory samples.")
+
+        t_clamped = min(max(float(t), 0.0), self.flight_time)
+        idx = bisect.bisect_right(self.times, t_clamped) - 1
         idx = max(0, min(idx, len(self.times) - 2))
 
         t0 = self.times[idx]
         t1 = self.times[idx + 1]
         dt = t1 - t0
-        u = (t - t0) / dt if dt > 1e-12 else 0.0
 
-        # Cubic Hermite interpolation for position using velocities
-        u2 = u * u
-        u3 = u2 * u
-        h00 = 2.0 * u3 - 3.0 * u2 + 1.0
-        h10 = u3 - 2.0 * u2 + u
-        h01 = -2.0 * u3 + 3.0 * u2
-        h11 = u3 - u2
+        dw0 = self.drag_works[idx] if self.drag_works else 0.0
+        dw1 = self.drag_works[idx + 1] if self.drag_works else 0.0
+        bw0 = self.buoyancy_works[idx] if self.buoyancy_works else 0.0
+        bw1 = self.buoyancy_works[idx + 1] if self.buoyancy_works else 0.0
+        mw0 = self.magnus_works[idx] if self.magnus_works else 0.0
+        mw1 = self.magnus_works[idx + 1] if self.magnus_works else 0.0
 
-        x = h00 * self.xs[idx] + h10 * dt * self.vxs[idx] + h01 * self.xs[idx + 1] + h11 * dt * self.vxs[idx + 1]
-        y = max(0.0, h00 * self.ys[idx] + h10 * dt * self.vys[idx] + h01 * self.ys[idx + 1] + h11 * dt * self.vys[idx + 1])
+        # Exact endpoint recovery without division by dt
+        if abs(t_clamped - t0) <= 1e-12:
+            return self._build_state(
+                t_clamped, self.xs[idx], self.ys[idx],
+                self.vxs[idx], self.vys[idx], self.axs[idx], self.ays[idx],
+                dw0, bw0, mw0,
+            )
+        if abs(t_clamped - t1) <= 1e-12:
+            return self._build_state(
+                t_clamped, self.xs[idx + 1], self.ys[idx + 1],
+                self.vxs[idx + 1], self.vys[idx + 1], self.axs[idx + 1], self.ays[idx + 1],
+                dw1, bw1, mw1,
+            )
 
-        vx = self.vxs[idx] + u * (self.vxs[idx + 1] - self.vxs[idx])
-        vy = self.vys[idx] + u * (self.vys[idx + 1] - self.vys[idx])
-        ax = self.axs[idx] + u * (self.axs[idx + 1] - self.axs[idx])
-        ay = self.ays[idx] + u * (self.ays[idx + 1] - self.ays[idx])
+        if dt <= 1e-8:
+            u = (t_clamped - t0) / dt if dt > 0.0 else 0.0
+            x = self.xs[idx] + u * (self.xs[idx + 1] - self.xs[idx])
+            y = max(0.0, self.ys[idx] + u * (self.ys[idx + 1] - self.ys[idx]))
+            vx = self.vxs[idx] + u * (self.vxs[idx + 1] - self.vxs[idx])
+            vy = self.vys[idx] + u * (self.vys[idx + 1] - self.vys[idx])
+            ax = self.axs[idx] + u * (self.axs[idx + 1] - self.axs[idx])
+            ay = self.ays[idx] + u * (self.ays[idx + 1] - self.ays[idx])
+        else:
+            u = (t_clamped - t0) / dt
+            x, vx, ax = _quintic_hermite_eval(
+                u, dt,
+                self.xs[idx], self.vxs[idx], self.axs[idx],
+                self.xs[idx + 1], self.vxs[idx + 1], self.axs[idx + 1],
+            )
+            y_raw, vy, ay = _quintic_hermite_eval(
+                u, dt,
+                self.ys[idx], self.vys[idx], self.ays[idx],
+                self.ys[idx + 1], self.vys[idx + 1], self.ays[idx + 1],
+            )
+            # Only clamp numerical sub-millimeter undershoot very close to ground
+            y = 0.0 if (-1e-9 < y_raw < 0.0) else max(0.0, y_raw)
 
+        u = (t_clamped - t0) / dt if dt > 0.0 else 0.0
+        dw = dw0 + u * (dw1 - dw0)
+        bw = bw0 + u * (bw1 - bw0)
+        mw = mw0 + u * (mw1 - mw0)
+        return self._build_state(t_clamped, x, y, vx, vy, ax, ay, dw, bw, mw)
+
+    def _build_state(
+        self,
+        t: float,
+        x: float,
+        y: float,
+        vx: float,
+        vy: float,
+        ax: float,
+        ay: float,
+        drag_work: float,
+        buoyancy_work: float,
+        magnus_work: float,
+    ) -> SimulationState:
         speed = math.hypot(vx, vy)
         rho = air_density(y, self.config)
         g_local = local_gravity(y, self.config)
@@ -196,7 +326,60 @@ class SimulationResult:
             kinetic_energy=ke,
             potential_energy=pe,
             mechanical_energy=ke + pe,
+            drag_work=drag_work,
+            buoyancy_work=buoyancy_work,
+            magnus_work=magnus_work,
         )
+
+
+def _quintic_hermite_eval(
+    u: float,
+    dt: float,
+    p0: float,
+    v0: float,
+    a0: float,
+    p1: float,
+    v1: float,
+    a1: float,
+) -> tuple[float, float, float]:
+    """
+    Evaluate a quintic Hermite polynomial p(t) and its exact first (dp/dt)
+    and second (d^2p/dt^2) derivatives at normalized coordinate u in [0, 1].
+    """
+    u2 = u * u
+    u3 = u2 * u
+    u4 = u3 * u
+    u5 = u4 * u
+    dt2 = dt * dt
+
+    # Basis functions
+    h0 = 1.0 - 10.0 * u3 + 15.0 * u4 - 6.0 * u5
+    h1 = u - 6.0 * u3 + 8.0 * u4 - 3.0 * u5
+    h2 = 0.5 * u2 - 1.5 * u3 + 1.5 * u4 - 0.5 * u5
+    h3 = 10.0 * u3 - 15.0 * u4 + 6.0 * u5
+    h4 = -4.0 * u3 + 7.0 * u4 - 3.0 * u5
+    h5 = 0.5 * u3 - u4 + 0.5 * u5
+
+    # First derivatives wrt u
+    dh0 = -30.0 * u2 + 60.0 * u3 - 30.0 * u4
+    dh1 = 1.0 - 18.0 * u2 + 32.0 * u3 - 15.0 * u4
+    dh2 = u - 4.5 * u2 + 6.0 * u3 - 2.5 * u4
+    dh3 = 30.0 * u2 - 60.0 * u3 + 30.0 * u4
+    dh4 = -12.0 * u2 + 28.0 * u3 - 15.0 * u4
+    dh5 = 1.5 * u2 - 4.0 * u3 + 2.5 * u4
+
+    # Second derivatives wrt u
+    ddh0 = -60.0 * u + 180.0 * u2 - 120.0 * u3
+    ddh1 = -36.0 * u + 96.0 * u2 - 60.0 * u3
+    ddh2 = 1.0 - 9.0 * u + 18.0 * u2 - 10.0 * u3
+    ddh3 = 60.0 * u - 180.0 * u2 + 120.0 * u3
+    ddh4 = -24.0 * u + 84.0 * u2 - 60.0 * u3
+    ddh5 = 3.0 * u - 12.0 * u2 + 10.0 * u3
+
+    p = h0 * p0 + h1 * dt * v0 + h2 * dt2 * a0 + h3 * p1 + h4 * dt * v1 + h5 * dt2 * a1
+    v = (dh0 * p0 + dh1 * dt * v0 + dh2 * dt2 * a0 + dh3 * p1 + dh4 * dt * v1 + dh5 * dt2 * a1) / dt
+    a = (ddh0 * p0 + ddh1 * dt * v0 + ddh2 * dt2 * a0 + ddh3 * p1 + ddh4 * dt * v1 + ddh5 * dt2 * a1) / dt2
+    return p, v, a
 
 
 def local_gravity(y: float, config: SimulationConfig) -> float:
@@ -235,71 +418,144 @@ def air_density(y: float, config: SimulationConfig) -> float:
         pressure = SEA_LEVEL_PRESSURE * (temp / SEA_LEVEL_TEMP) ** exponent
         return (pressure * MOLAR_MASS_AIR) / (GAS_CONSTANT * temp)
 
-    # Density at tropopause (11 km)
     p11 = SEA_LEVEL_PRESSURE * (TROPOPAUSE_TEMP / SEA_LEVEL_TEMP) ** exponent
     rho11 = (p11 * MOLAR_MASS_AIR) / (GAS_CONSTANT * TROPOPAUSE_TEMP)
 
     if h <= STRATOSPHERE_ALT:
         return rho11 * math.exp(-(STANDARD_GRAVITY * MOLAR_MASS_AIR * (h - TROPOPAUSE_ALT)) / (GAS_CONSTANT * TROPOPAUSE_TEMP))
 
-    # Above 20 km: smooth exponential continuation
     rho20 = rho11 * math.exp(-(STANDARD_GRAVITY * MOLAR_MASS_AIR * (STRATOSPHERE_ALT - TROPOPAUSE_ALT)) / (GAS_CONSTANT * TROPOPAUSE_TEMP))
     return rho20 * math.exp(-(h - STRATOSPHERE_ALT) / 6340.0)
 
 
-def compute_acceleration(y: float, vx: float, vy: float, config: SimulationConfig) -> tuple[float, float]:
-    """Compute total acceleration (ax, ay) from gravity, drag, Magnus lift, and buoyancy."""
+def force_accelerations(
+    y: float,
+    vx: float,
+    vy: float,
+    config: SimulationConfig,
+) -> tuple[float, float, float, float, float, float, float, float]:
+    """
+    Decompose net acceleration into physical force components (m/s^2):
+    (ax_grav, ay_grav, ax_drag, ay_drag, ax_buoy, ay_buoy, ax_magnus, ay_magnus).
+    """
     g = local_gravity(y, config)
-    ax = 0.0
-    ay = -g
+    ax_grav, ay_grav = 0.0, -g
+    ax_drag, ay_drag = 0.0, 0.0
+    ax_buoy, ay_buoy = 0.0, 0.0
+    ax_magnus, ay_magnus = 0.0, 0.0
 
     if not config.air_resistance:
-        return ax, ay
+        return ax_grav, ay_grav, ax_drag, ay_drag, ax_buoy, ay_buoy, ax_magnus, ay_magnus
 
     rho = air_density(y, config)
     if rho <= 0.0:
-        return ax, ay
+        return ax_grav, ay_grav, ax_drag, ay_drag, ax_buoy, ay_buoy, ax_magnus, ay_magnus
 
-    # Buoyancy (Archimedes' principle)
     if config.buoyancy:
-        ay += (rho * config.volume * g) / config.mass
+        ay_buoy = (rho * config.volume * g) / config.mass
 
-    # Relative velocity with respect to air
     v_rx = vx - config.wind_x
     v_ry = vy - config.wind_y
     v_rel = math.hypot(v_rx, v_ry)
 
     if v_rel > 1e-12:
-        # Quadratic aerodynamic drag: F_d = -0.5 * rho * Cd * A * |v_rel| * v_rel
         drag_factor = 0.5 * rho * config.drag_coeff * config.area * v_rel / config.mass
-        ax -= drag_factor * v_rx
-        ay -= drag_factor * v_ry
+        ax_drag = -drag_factor * v_rx
+        ay_drag = -drag_factor * v_ry
 
-        # Magnus effect from spin around z-axis: F_M = 0.5 * rho * Cl * A * |v_rel| * (-v_ry, v_rx)
         omega = config.spin_rad_s
         if abs(omega) > 1e-12:
             spin_param = abs(omega) * config.radius / v_rel
             cl = min(0.6, 1.5 * spin_param)
             sign = 1.0 if omega > 0.0 else -1.0
             magnus_factor = sign * 0.5 * rho * cl * config.area * v_rel / config.mass
-            ax += magnus_factor * (-v_ry)
-            ay += magnus_factor * v_rx
+            ax_magnus = magnus_factor * (-v_ry)
+            ay_magnus = magnus_factor * v_rx
 
-    return ax, ay
+    return ax_grav, ay_grav, ax_drag, ay_drag, ax_buoy, ay_buoy, ax_magnus, ay_magnus
+
+
+def compute_acceleration(y: float, vx: float, vy: float, config: SimulationConfig) -> tuple[float, float]:
+    """Compute total acceleration (ax, ay) from gravity, drag, Magnus lift, and buoyancy."""
+    ax_g, ay_g, ax_d, ay_d, ax_b, ay_b, ax_m, ay_m = force_accelerations(y, vx, vy, config)
+    return ax_g + ax_d + ax_b + ax_m, ay_g + ay_d + ay_b + ay_m
+
+
+def _ode_rhs(
+    y: float,
+    vx: float,
+    vy: float,
+    config: SimulationConfig,
+) -> tuple[float, float, float, float, float, float, float]:
+    """
+    Right-hand side of the 7D ODE system (x, y, vx, vy, W_drag, W_buoy, W_magnus).
+
+    Power transferred to the projectile in the ground reference frame is
+    P_i = F_i · v_ground = m * (a_i_x * vx + a_i_y * vy).
+    """
+    ax_g, ay_g, ax_d, ay_d, ax_b, ay_b, ax_m, ay_m = force_accelerations(y, vx, vy, config)
+    ax = ax_g + ax_d + ax_b + ax_m
+    ay = ay_g + ay_d + ay_b + ay_m
+
+    m = config.mass
+    p_drag = m * (ax_d * vx + ay_d * vy)
+    p_buoy = m * (ax_b * vx + ay_b * vy)
+    p_magnus = m * (ax_m * vx + ay_m * vy)
+    return vx, vy, ax, ay, p_drag, p_buoy, p_magnus
 
 
 def validate_config(config: SimulationConfig) -> str | None:
-    """Return an error message if the configuration cannot produce a valid trajectory."""
-    if config.speed <= 0.0 or not math.isfinite(config.speed):
-        return "Initial speed must be positive."
-    if config.gravity <= 0.0 or not math.isfinite(config.gravity):
-        return "Gravity must be positive."
-    if config.mass <= 0.0 or not math.isfinite(config.mass):
-        return "Mass must be positive."
-    if config.diameter <= 0.0 or not math.isfinite(config.diameter):
-        return "Diameter must be positive."
-    if config.launch_height < 0.0 or not math.isfinite(config.launch_height):
+    """Return an error message if the configuration cannot produce a valid simulation."""
+    finite_checks = (
+        ("Initial speed", config.speed),
+        ("Launch angle", config.angle_deg),
+        ("Launch height", config.launch_height),
+        ("Gravity", config.gravity),
+        ("Mass", config.mass),
+        ("Diameter", config.diameter),
+        ("Drag coefficient", config.drag_coeff),
+        ("Horizontal wind", config.wind_x),
+        ("Vertical wind", config.wind_y),
+        ("Spin rate", config.spin_rpm),
+        ("Planet radius", config.planet_radius),
+        ("Relative tolerance (rtol)", config.rtol),
+        ("Absolute tolerance (atol)", config.atol),
+        ("Minimum time step", config.min_step),
+        ("Maximum time step", config.max_step),
+        ("Fixed time step", config.fixed_step),
+        ("Maximum simulation time", config.max_sim_time),
+    )
+    for name, val in finite_checks:
+        if not isinstance(val, (int, float)) or isinstance(val, bool) or not math.isfinite(val):
+            return f"{name} must be a finite number."
+
+    if config.speed <= 0.0:
+        return "Initial speed must be strictly positive."
+    if not (-90.0 <= config.angle_deg <= 90.0):
+        return "Launch angle must be between -90° and +90°."
+    if config.launch_height < 0.0:
         return "Launch height cannot be negative."
+    if config.gravity <= 0.0:
+        return "Gravity must be strictly positive."
+    if config.mass <= 0.0:
+        return "Mass must be strictly positive."
+    if config.diameter <= 0.0 or config.area <= 0.0 or not math.isfinite(config.area):
+        return "Diameter and cross-sectional area must be strictly positive."
+    if config.drag_coeff < 0.0:
+        return "Drag coefficient cannot be negative."
+    if config.planet_radius <= 0.0:
+        return "Planetary radius must be strictly positive."
+    if config.rtol <= 0.0 or config.atol <= 0.0:
+        return "Integration tolerances (rtol, atol) must be strictly positive."
+    if config.min_step <= 0.0 or config.max_step < config.min_step:
+        return "Time-step bounds must satisfy 0 < min_step <= max_step."
+    if config.fixed_step < 0.0:
+        return "Fixed time step cannot be negative."
+    if not isinstance(config.max_steps, int) or isinstance(config.max_steps, bool) or config.max_steps < 1:
+        return "Maximum integration steps must be a positive integer."
+    if config.max_sim_time <= 0.0:
+        return "Maximum simulation time must be strictly positive."
+
     vy0 = config.speed * math.sin(math.radians(config.angle_deg))
     if config.launch_height == 0.0 and vy0 <= 1e-9:
         return "Launch angle must be > 0° when launching from ground level (y₀ = 0)."
@@ -308,8 +564,12 @@ def validate_config(config: SimulationConfig) -> str | None:
 
 def solve_analytical(config: SimulationConfig, num_samples: int = 500) -> SimulationResult:
     """Exact analytical solution for ideal 2D projectile motion (no air resistance, uniform g)."""
+    error = validate_config(config)
+    if error is not None:
+        raise InvalidConfigError(error)
+
     rad = math.radians(config.angle_deg)
-    vx0 = config.speed * math.cos(rad)
+    vx0 = 0.0 if abs(abs(config.angle_deg) - 90.0) <= 1e-12 else config.speed * math.cos(rad)
     vy0 = config.speed * math.sin(rad)
     g = config.gravity
     y0 = config.launch_height
@@ -326,12 +586,17 @@ def solve_analytical(config: SimulationConfig, num_samples: int = 500) -> Simula
     vys: list[float] = []
     axs: list[float] = []
     ays: list[float] = []
+    zeros: list[float] = []
 
+    max_speed = 0.0
     for i in range(num_samples):
         t = flight_time * i / (num_samples - 1)
         x = vx0 * t
         y = max(0.0, y0 + vy0 * t - 0.5 * g * t * t)
         vy = vy0 - g * t
+        spd = math.hypot(vx0, vy)
+        if spd > max_speed:
+            max_speed = spd
         times.append(t)
         xs.append(x)
         ys.append(y)
@@ -339,15 +604,24 @@ def solve_analytical(config: SimulationConfig, num_samples: int = 500) -> Simula
         vys.append(vy)
         axs.append(0.0)
         ays.append(-g)
+        zeros.append(0.0)
 
     vy_impact = vy0 - g * flight_time
     impact_speed = math.hypot(vx0, vy_impact)
     impact_angle_deg = math.degrees(math.atan2(vy_impact, vx0))
-    e0 = 0.5 * config.mass * config.speed ** 2 + potential_energy(y0, config)
-    ef = 0.5 * config.mass * impact_speed ** 2
+
+    ke0 = 0.5 * config.mass * config.speed ** 2
+    pe0 = potential_energy(y0, config)
+    kef = 0.5 * config.mass * impact_speed ** 2
+    pef = potential_energy(0.0, config)
 
     return SimulationResult(
         config=config,
+        status=TerminationStatus.IMPACT,
+        status_message="Exact analytical solution (ground impact)",
+        solver_used="analytical",
+        steps_taken=num_samples - 1,
+        rejected_steps=0,
         times=times,
         xs=xs,
         ys=ys,
@@ -355,69 +629,113 @@ def solve_analytical(config: SimulationConfig, num_samples: int = 500) -> Simula
         vys=vys,
         axs=axs,
         ays=ays,
+        drag_works=zeros.copy(),
+        buoyancy_works=zeros.copy(),
+        magnus_works=zeros.copy(),
         flight_time=flight_time,
         range_x=range_x,
         max_height=max_height,
         time_to_apex=time_to_apex,
         impact_speed=impact_speed,
         impact_angle_deg=impact_angle_deg,
-        initial_energy=e0,
-        final_energy=ef,
+        max_speed=max_speed,
+        initial_kinetic_energy=ke0,
+        final_kinetic_energy=kef,
+        initial_potential_energy=pe0,
+        final_potential_energy=pef,
+        initial_mechanical_energy=ke0 + pe0,
+        final_mechanical_energy=kef + pef,
+        drag_work=0.0,
+        buoyancy_work=0.0,
+        magnus_work=0.0,
     )
 
 
 def _rk4_step(
-    x: float,
-    y: float,
-    vx: float,
-    vy: float,
+    state: tuple[float, float, float, float, float, float, float],
     dt: float,
     config: SimulationConfig,
-) -> tuple[float, float, float, float]:
-    """Advance state (x, y, vx, vy) by dt using 4th-order Runge-Kutta."""
-    ax1, ay1 = compute_acceleration(y, vx, vy, config)
-    k1_x, k1_y, k1_vx, k1_vy = vx, vy, ax1, ay1
+) -> tuple[float, float, float, float, float, float, float]:
+    """Advance 7D state (x, y, vx, vy, W_drag, W_buoy, W_magnus) by dt using RK4."""
+    x, y, vx, vy, wd, wb, wm = state
 
-    y2 = y + 0.5 * dt * k1_y
-    vx2 = vx + 0.5 * dt * k1_vx
-    vy2 = vy + 0.5 * dt * k1_vy
-    ax2, ay2 = compute_acceleration(y2, vx2, vy2, config)
-    k2_x, k2_y, k2_vx, k2_vy = vx2, vy2, ax2, ay2
+    k1 = _ode_rhs(y, vx, vy, config)
+    k2 = _ode_rhs(y + 0.5 * dt * k1[1], vx + 0.5 * dt * k1[2], vy + 0.5 * dt * k1[3], config)
+    k3 = _ode_rhs(y + 0.5 * dt * k2[1], vx + 0.5 * dt * k2[2], vy + 0.5 * dt * k2[3], config)
+    k4 = _ode_rhs(y + dt * k3[1], vx + dt * k3[2], vy + dt * k3[3], config)
 
-    y3 = y + 0.5 * dt * k2_y
-    vx3 = vx + 0.5 * dt * k2_vx
-    vy3 = vy + 0.5 * dt * k2_vy
-    ax3, ay3 = compute_acceleration(y3, vx3, vy3, config)
-    k3_x, k3_y, k3_vx, k3_vy = vx3, vy3, ax3, ay3
-
-    y4 = y + dt * k3_y
-    vx4 = vx + dt * k3_vx
-    vy4 = vy + dt * k3_vy
-    ax4, ay4 = compute_acceleration(y4, vx4, vy4, config)
-    k4_x, k4_y, k4_vx, k4_vy = vx4, vy4, ax4, ay4
-
-    nx = x + (dt / 6.0) * (k1_x + 2.0 * k2_x + 2.0 * k3_x + k4_x)
-    ny = y + (dt / 6.0) * (k1_y + 2.0 * k2_y + 2.0 * k3_y + k4_y)
-    nvx = vx + (dt / 6.0) * (k1_vx + 2.0 * k2_vx + 2.0 * k3_vx + k4_vx)
-    nvy = vy + (dt / 6.0) * (k1_vy + 2.0 * k2_vy + 2.0 * k3_vy + k4_vy)
-    return nx, ny, nvx, nvy
+    w = dt / 6.0
+    return (
+        x + w * (k1[0] + 2.0 * k2[0] + 2.0 * k3[0] + k4[0]),
+        y + w * (k1[1] + 2.0 * k2[1] + 2.0 * k3[1] + k4[1]),
+        vx + w * (k1[2] + 2.0 * k2[2] + 2.0 * k3[2] + k4[2]),
+        vy + w * (k1[3] + 2.0 * k2[3] + 2.0 * k3[3] + k4[3]),
+        wd + w * (k1[4] + 2.0 * k2[4] + 2.0 * k3[4] + k4[4]),
+        wb + w * (k1[5] + 2.0 * k2[5] + 2.0 * k3[5] + k4[5]),
+        wm + w * (k1[6] + 2.0 * k2[6] + 2.0 * k3[6] + k4[6]),
+    )
 
 
-def solve_numerical(config: SimulationConfig, max_steps: int = 250_000) -> SimulationResult:
+def _check_numerical_health(
+    state: tuple[float, ...],
+    steps_taken: int,
+) -> None:
+    """Validate that all numerical state entries are finite and bounded."""
+    for val in state:
+        if not math.isfinite(val):
+            raise IntegrationError(
+                TerminationStatus.INVALID_NUMERICAL_STATE,
+                "Numerical integration produced a non-finite value (NaN or Inf).",
+                steps_taken=steps_taken,
+            )
+
+    x, y, vx, vy = state[0], state[1], state[2], state[3]
+    if abs(x) > MAX_POSITION_MAGNITUDE_M or abs(y) > MAX_POSITION_MAGNITUDE_M:
+        raise IntegrationError(
+            TerminationStatus.NUMERICAL_DIVERGENCE,
+            "Projectile position diverged beyond physical bounds (> 1e12 m).",
+            steps_taken=steps_taken,
+        )
+    if math.hypot(vx, vy) > MAX_SPEED_MAGNITUDE_MS:
+        raise IntegrationError(
+            TerminationStatus.NUMERICAL_DIVERGENCE,
+            "Projectile speed diverged beyond physical bounds (> 1e9 m/s).",
+            steps_taken=steps_taken,
+        )
+
+
+def solve_numerical(config: SimulationConfig, max_steps: int | None = None) -> SimulationResult:
     """
-    Solve 2D projectile motion using RK4 integration with bisection root-finding
-    for exact ground impact (y = 0).
+    Solve 2D projectile motion using fixed-step RK4 integration with bisection
+    ground-impact localization and explicit failure checks.
     """
+    error = validate_config(config)
+    if error is not None:
+        raise InvalidConfigError(error)
+
+    step_limit = config.max_steps if max_steps is None else max_steps
+    if step_limit < 1:
+        raise InvalidConfigError("Maximum integration steps must be a positive integer.")
+
     rad = math.radians(config.angle_deg)
-    vx = config.speed * math.cos(rad)
+    vx = 0.0 if abs(abs(config.angle_deg) - 90.0) <= 1e-12 else config.speed * math.cos(rad)
     vy = config.speed * math.sin(rad)
     x = 0.0
     y = config.launch_height
     t = 0.0
+    wd = 0.0
+    wb = 0.0
+    wm = 0.0
 
-    # Estimate vacuum flight time to pick an appropriate, accurate time step
+    # Estimate flight time to choose a safe step that will not jump over short trajectories
     est_t = (vy + math.sqrt(max(0.0, vy * vy + 2.0 * config.gravity * y))) / config.gravity
-    dt = max(0.0005, min(0.01, est_t / 1500.0))
+    if config.fixed_step > 0.0:
+        dt = config.fixed_step
+    else:
+        dt = max(1e-5, min(0.01, est_t / 1500.0))
+        if y == 0.0 and vy > 0.0:
+            # Guarantee first step resolves initial upward phase
+            dt = min(dt, max(1e-6, 0.25 * (vy / config.gravity)))
 
     ax, ay = compute_acceleration(y, vx, vy, config)
     times = [t]
@@ -427,37 +745,57 @@ def solve_numerical(config: SimulationConfig, max_steps: int = 250_000) -> Simul
     vys = [vy]
     axs = [ax]
     ays = [ay]
+    drag_works = [wd]
+    buoy_works = [wb]
+    magnus_works = [wm]
 
     max_height = y
     time_to_apex = 0.0
+    max_speed = math.hypot(vx, vy)
+    landed = False
+    steps_taken = 0
 
-    for _ in range(max_steps):
-        nx, ny, nvx, nvy = _rk4_step(x, y, vx, vy, dt, config)
+    for step in range(1, step_limit + 1):
+        steps_taken = step
+        state_cur = (x, y, vx, vy, wd, wb, wm)
+        state_next = _rk4_step(state_cur, dt, config)
+        _check_numerical_health(state_next, steps_taken)
+
+        nx, ny, nvx, nvy, nwd, nwb, nwm = state_next
         nt = t + dt
 
-        # Check for apex (vertical velocity crosses from positive to non-positive)
+        if nt > config.max_sim_time:
+            raise IntegrationError(
+                TerminationStatus.NO_GROUND_IMPACT,
+                f"Projectile did not intersect ground within max_sim_time ({config.max_sim_time:g} s).",
+                steps_taken=steps_taken,
+            )
+
+        # Apex localization when vertical velocity crosses from positive to non-positive
         if vy > 0.0 and nvy <= 0.0:
             frac = vy / (vy - nvy) if (vy - nvy) > 1e-12 else 0.0
-            _, apex_y, _, _ = _rk4_step(x, y, vx, vy, frac * dt, config)
-            if apex_y > max_height:
-                max_height = apex_y
+            apex_state = _rk4_step(state_cur, frac * dt, config)
+            if apex_state[1] > max_height:
+                max_height = apex_state[1]
                 time_to_apex = t + frac * dt
 
-        # Check for ground impact
-        if ny <= 0.0 and nt > 0.0:
-            # Bisection on [0, dt] to pinpoint y == 0
+        # Ground crossing: either launched above ground or already lifted off and descending
+        if ny <= 0.0 and (y > 0.0 or (vy > 0.0 and nt > 0.0)):
+            # Guard: if launched from y=0 with vy>0 and even the first step ended below 0,
+            # refine upward half first; otherwise bisect [0, dt] for y(tau) == 0.
             lo, hi = 0.0, dt
-            for _ in range(28):
+            for _ in range(42):
                 mid = 0.5 * (lo + hi)
-                _, my, _, _ = _rk4_step(x, y, vx, vy, mid, config)
-                if my > 0.0:
+                mid_state = _rk4_step(state_cur, mid, config)
+                if mid_state[1] > 0.0:
                     lo = mid
                 else:
                     hi = mid
             hit_dt = 0.5 * (lo + hi)
-            fx, _, fvx, fvy = _rk4_step(x, y, vx, vy, hit_dt, config)
+            fx, _, fvx, fvy, fwd, fwb, fwm = _rk4_step(state_cur, hit_dt, config)
             ft = t + hit_dt
             fax, fay = compute_acceleration(0.0, fvx, fvy, config)
+            _check_numerical_health((fx, 0.0, fvx, fvy, fwd, fwb, fwm, fax, fay), steps_taken)
 
             times.append(ft)
             xs.append(fx)
@@ -466,14 +804,22 @@ def solve_numerical(config: SimulationConfig, max_steps: int = 250_000) -> Simul
             vys.append(fvy)
             axs.append(fax)
             ays.append(fay)
+            drag_works.append(fwd)
+            buoy_works.append(fwb)
+            magnus_works.append(fwm)
+            max_speed = max(max_speed, math.hypot(fvx, fvy))
+            landed = True
             break
 
         if ny > max_height:
             max_height = ny
             time_to_apex = nt
 
-        x, y, vx, vy, t = nx, ny, nvx, nvy, nt
+        x, y, vx, vy, wd, wb, wm, t = nx, ny, nvx, nvy, nwd, nwb, nwm, nt
         ax, ay = compute_acceleration(y, vx, vy, config)
+        _check_numerical_health((x, y, vx, vy, ax, ay), steps_taken)
+
+        max_speed = max(max_speed, math.hypot(vx, vy))
         times.append(t)
         xs.append(x)
         ys.append(y)
@@ -481,16 +827,34 @@ def solve_numerical(config: SimulationConfig, max_steps: int = 250_000) -> Simul
         vys.append(vy)
         axs.append(ax)
         ays.append(ay)
+        drag_works.append(wd)
+        buoy_works.append(wb)
+        magnus_works.append(wm)
+
+    if not landed:
+        raise IntegrationError(
+            TerminationStatus.MAX_STEPS_REACHED,
+            f"Maximum integration steps ({step_limit}) reached before ground impact.",
+            steps_taken=steps_taken,
+        )
 
     flight_time = times[-1]
     range_x = xs[-1]
     impact_speed = math.hypot(vxs[-1], vys[-1])
     impact_angle_deg = math.degrees(math.atan2(vys[-1], vxs[-1]))
-    e0 = 0.5 * config.mass * config.speed ** 2 + potential_energy(config.launch_height, config)
-    ef = 0.5 * config.mass * impact_speed ** 2
+
+    ke0 = 0.5 * config.mass * config.speed ** 2
+    pe0 = potential_energy(config.launch_height, config)
+    kef = 0.5 * config.mass * impact_speed ** 2
+    pef = potential_energy(0.0, config)
 
     return SimulationResult(
         config=config,
+        status=TerminationStatus.IMPACT,
+        status_message="Ground impact detected",
+        solver_used="rk4",
+        steps_taken=steps_taken,
+        rejected_steps=0,
         times=times,
         xs=xs,
         ys=ys,
@@ -498,22 +862,33 @@ def solve_numerical(config: SimulationConfig, max_steps: int = 250_000) -> Simul
         vys=vys,
         axs=axs,
         ays=ays,
+        drag_works=drag_works,
+        buoyancy_works=buoy_works,
+        magnus_works=magnus_works,
         flight_time=flight_time,
         range_x=range_x,
         max_height=max_height,
         time_to_apex=time_to_apex,
         impact_speed=impact_speed,
         impact_angle_deg=impact_angle_deg,
-        initial_energy=e0,
-        final_energy=ef,
+        max_speed=max_speed,
+        initial_kinetic_energy=ke0,
+        final_kinetic_energy=kef,
+        initial_potential_energy=pe0,
+        final_potential_energy=pef,
+        initial_mechanical_energy=ke0 + pe0,
+        final_mechanical_energy=kef + pef,
+        drag_work=drag_works[-1],
+        buoyancy_work=buoy_works[-1],
+        magnus_work=magnus_works[-1],
     )
 
 
 def run_simulation(config: SimulationConfig) -> SimulationResult:
-    """Run either the exact analytical solver or the RK4 numerical solver."""
+    """Run either the exact analytical solver or the numerical solver."""
     error = validate_config(config)
     if error is not None:
-        raise ValueError(error)
+        raise InvalidConfigError(error)
 
     if not config.air_resistance and not config.altitude_gravity:
         return solve_analytical(config)

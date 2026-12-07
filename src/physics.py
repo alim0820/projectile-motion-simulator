@@ -17,25 +17,26 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
 
+from src.atmosphere import (
+    EARTH_RADIUS,
+    ISA_MAX_GEOMETRIC_ALT_M,
+    PLANET_GRAVITY,
+    PLANET_PRESETS,
+    SEA_LEVEL_DENSITY,
+    SEA_LEVEL_TEMP,
+    STANDARD_GRAVITY,
+    isa_atmosphere_state,
+    sutherland_viscosity,
+)
 
-# Physical constants (SI units)
-STANDARD_GRAVITY: float = 9.80665        # m/s^2
-EARTH_RADIUS: float = 6_371_000.0        # m
-SEA_LEVEL_PRESSURE: float = 101_325.0    # Pa
-SEA_LEVEL_TEMP: float = 288.15           # K (15 °C)
-SEA_LEVEL_DENSITY: float = 1.225         # kg/m^3
-LAPSE_RATE: float = 0.0065               # K/m (troposphere)
-GAS_CONSTANT: float = 8.314462618        # J/(mol·K)
-MOLAR_MASS_AIR: float = 0.0289644        # kg/mol
-TROPOPAUSE_ALT: float = 11_000.0         # m
-STRATOSPHERE_ALT: float = 20_000.0       # m
-TROPOPAUSE_TEMP: float = SEA_LEVEL_TEMP - LAPSE_RATE * TROPOPAUSE_ALT  # 216.65 K
 
 # Numerical safety bounds
 MAX_POSITION_MAGNITUDE_M: float = 1.0e12
 MAX_SPEED_MAGNITUDE_MS: float = 1.0e9
 DEFAULT_MAX_SIM_TIME_S: float = 36_000.0
 DEFAULT_MAX_STEPS: int = 250_000
+MORRISON_RE_MAX: float = 1.0e6
+MORRISON_RE_MIN: float = 1.0e-6
 
 
 class TerminationStatus(str, Enum):
@@ -58,6 +59,13 @@ class SolverMethod(str, Enum):
     AUTO = "auto"
     RK45 = "rk45"
     RK4 = "rk4"
+
+
+class DragModel(str, Enum):
+    """Aerodynamic drag coefficient model."""
+
+    CONSTANT = "constant"
+    MORRISON_SPHERE = "morrison_sphere"
 
 
 class SimulationError(Exception):
@@ -105,14 +113,6 @@ PRESETS: dict[str, ProjectilePreset] = {
 }
 
 
-PLANET_GRAVITY: dict[str, float] = {
-    "Earth (9.80665 m/s²)": 9.80665,
-    "Moon (1.62000 m/s²)": 1.62,
-    "Mars (3.72076 m/s²)": 3.72076,
-    "Jupiter (24.7900 m/s²)": 24.79,
-}
-
-
 @dataclass(frozen=True)
 class SimulationConfig:
     """Complete physical and numerical configuration for a 2D projectile simulation."""
@@ -124,6 +124,7 @@ class SimulationConfig:
     mass: float = 1.0
     diameter: float = 0.10
     drag_coeff: float = 0.47
+    drag_model: DragModel = DragModel.CONSTANT
     air_resistance: bool = True
     isa_atmosphere: bool = True
     altitude_gravity: bool = False
@@ -419,30 +420,61 @@ def potential_energy(y: float, config: SimulationConfig) -> float:
 
 def air_density(y: float, config: SimulationConfig) -> float:
     """
-    Compute air density (kg/m^3) at altitude y (m) using the
-    International Standard Atmosphere (ISA) model.
+    Compute air density (kg/m^3) at geometric altitude y (m).
+
+    Uses the 7-layer U.S. Standard Atmosphere (1976) up to 86,000 m when
+    isa_atmosphere=True, or constant sea-level density (1.225 kg/m^3) otherwise.
     """
     if not config.air_resistance:
         return 0.0
     if not config.isa_atmosphere:
         return SEA_LEVEL_DENSITY
+    return isa_atmosphere_state(y).density_kg_m3
 
-    h = max(0.0, y)
-    exponent = (STANDARD_GRAVITY * MOLAR_MASS_AIR) / (GAS_CONSTANT * LAPSE_RATE)
 
-    if h <= TROPOPAUSE_ALT:
-        temp = SEA_LEVEL_TEMP - LAPSE_RATE * h
-        pressure = SEA_LEVEL_PRESSURE * (temp / SEA_LEVEL_TEMP) ** exponent
-        return (pressure * MOLAR_MASS_AIR) / (GAS_CONSTANT * temp)
+def morrison_sphere_cd(reynolds: float) -> float:
+    """
+    Empirical drag coefficient correlation for a smooth sphere in incompressible
+    uniform flow (Morrison, 2013), valid up to Re = 1e6.
 
-    p11 = SEA_LEVEL_PRESSURE * (TROPOPAUSE_TEMP / SEA_LEVEL_TEMP) ** exponent
-    rho11 = (p11 * MOLAR_MASS_AIR) / (GAS_CONSTANT * TROPOPAUSE_TEMP)
+    Re is clamped to [1e-6, 1e6] and the transition term is written as
+    x^0.06 / (x^8 + 1) to prevent floating-point overflow at low Reynolds numbers.
+    """
+    re = min(max(float(reynolds), MORRISON_RE_MIN), MORRISON_RE_MAX)
+    r5 = re / 5.0
+    r_crit = re / 2.63e5
+    r_high = re / 1.0e6
+    return (
+        24.0 / re
+        + (2.6 * r5) / (1.0 + r5 ** 1.52)
+        + (0.411 * (r_crit ** 0.06)) / ((r_crit ** 8.0) + 1.0)
+        + (0.25 * r_high) / (1.0 + r_high)
+    )
 
-    if h <= STRATOSPHERE_ALT:
-        return rho11 * math.exp(-(STANDARD_GRAVITY * MOLAR_MASS_AIR * (h - TROPOPAUSE_ALT)) / (GAS_CONSTANT * TROPOPAUSE_TEMP))
 
-    rho20 = rho11 * math.exp(-(STANDARD_GRAVITY * MOLAR_MASS_AIR * (STRATOSPHERE_ALT - TROPOPAUSE_ALT)) / (GAS_CONSTANT * TROPOPAUSE_TEMP))
-    return rho20 * math.exp(-(h - STRATOSPHERE_ALT) / 6340.0)
+def effective_drag_coeff(y: float, v_rel: float, rho: float, config: SimulationConfig) -> float:
+    """Compute effective aerodynamic drag coefficient C_d for the selected DragModel."""
+    if config.drag_model == DragModel.CONSTANT:
+        return config.drag_coeff
+    if rho <= 0.0 or v_rel <= 1e-12:
+        return config.drag_coeff
+    mu = isa_atmosphere_state(y).dynamic_viscosity_pa_s if config.isa_atmosphere else sutherland_viscosity(SEA_LEVEL_TEMP)
+    reynolds = (rho * v_rel * config.diameter) / mu
+    return morrison_sphere_cd(reynolds)
+
+
+def magnus_lift_coeff(spin_param: float) -> float:
+    """
+    Simplified empirical Magnus lift coefficient C_L(S) for a spinning sphere,
+    where spin parameter S = |omega| * r / |v_rel|.
+
+    Uses the smooth C^inf saturation model C_L = S / (2*S + 1) (saturating at 0.5)
+    rather than a discontinuous clamp so adaptive RK45 step control remains smooth.
+    Not a substitute for boundary-layer / surface-roughness CFD modeling.
+    """
+    if spin_param <= 0.0:
+        return 0.0
+    return spin_param / (2.0 * spin_param + 1.0)
 
 
 def force_accelerations(
@@ -476,14 +508,15 @@ def force_accelerations(
     v_rel = math.hypot(v_rx, v_ry)
 
     if v_rel > 1e-12:
-        drag_factor = 0.5 * rho * config.drag_coeff * config.area * v_rel / config.mass
+        cd = effective_drag_coeff(y, v_rel, rho, config)
+        drag_factor = 0.5 * rho * cd * config.area * v_rel / config.mass
         ax_drag = -drag_factor * v_rx
         ay_drag = -drag_factor * v_ry
 
         omega = config.spin_rad_s
         if abs(omega) > 1e-12:
             spin_param = abs(omega) * config.radius / v_rel
-            cl = min(0.6, 1.5 * spin_param)
+            cl = magnus_lift_coeff(spin_param)
             sign = 1.0 if omega > 0.0 else -1.0
             magnus_factor = sign * 0.5 * rho * cl * config.area * v_rel / config.mass
             ax_magnus = magnus_factor * (-v_ry)

@@ -16,13 +16,13 @@ QToolTip {
     font-size: 9pt;
 }
 #heading {
-    font-size: 21pt;
+    font-size: 20pt;
     font-weight: 700;
     color: #F8FAFC;
 }
 #subtitle {
     color: #94A3B8;
-    font-size: 9.5pt;
+    font-size: 9pt;
 }
 #status {
     color: #34D399;
@@ -33,20 +33,43 @@ QToolTip {
     font-size: 8.5pt;
     font-weight: 700;
 }
-#status[state="invalid"] {
-    color: #FCA5A5;
-    background: #451A1A;
-    border: 1px solid #7F1D1D;
+#status[state="running"] {
+    color: #67E8F9;
+    background: #083344;
+    border: 1px solid #0891B2;
 }
 #status[state="simulating"] {
     color: #93C5FD;
     background: #172554;
     border: 1px solid #1D4ED8;
 }
-#status[state="landed"] {
+#status[state="completed"] {
     color: #FCD34D;
     background: #422006;
     border: 1px solid #92400E;
+}
+#status[state="failed"] {
+    color: #FCA5A5;
+    background: #451A1A;
+    border: 1px solid #B91C1C;
+}
+#status[state="cancelled"] {
+    color: #CBD5E1;
+    background: #1E293B;
+    border: 1px solid #475569;
+}
+#status[state="outdated"] {
+    color: #FDBA74;
+    background: #431407;
+    border: 1px solid #C2410C;
+}
+#errorBanner {
+    background: #451A1A;
+    color: #FECACA;
+    border: 1px solid #991B1B;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-weight: 600;
 }
 #panel, #metricCard {
     background: #151F31;
@@ -63,6 +86,10 @@ QToolTip {
     color: #CBD5E1;
     font-size: 8.5pt;
     font-weight: 500;
+}
+#mutedNote {
+    color: #94A3B8;
+    font-size: 8pt;
 }
 #infoButton {
     background: #1E293B;
@@ -104,7 +131,7 @@ QToolTip {
     padding: 0px;
 }
 #stepperButton:hover {
-    background: #334155;
+    background: #33465F;
     border: 1px solid #38BDF8;
     color: #FFFFFF;
 }
@@ -116,7 +143,7 @@ QToolTip {
     color: #475569;
     border: 1px solid #1E293B;
 }
-QDoubleSpinBox, QComboBox {
+QDoubleSpinBox, QSpinBox, QComboBox {
     background: #0F172A;
     border: 1px solid #334155;
     border-radius: 7px;
@@ -125,10 +152,10 @@ QDoubleSpinBox, QComboBox {
     color: #F8FAFC;
     selection-background-color: #2563EB;
 }
-QDoubleSpinBox:focus, QComboBox:focus {
+QDoubleSpinBox:focus, QSpinBox:focus, QComboBox:focus {
     border: 1px solid #38BDF8;
 }
-QDoubleSpinBox:disabled, QComboBox:disabled {
+QDoubleSpinBox:disabled, QSpinBox:disabled, QComboBox:disabled {
     color: #64748B;
     background: #0B1120;
     border: 1px solid #1E293B;
@@ -157,20 +184,34 @@ QPushButton {
     color: #E2E8F0;
     border: 1px solid #3B4B63;
     border-radius: 8px;
-    padding: 8px 10px;
+    padding: 7px 10px;
     font-weight: 600;
 }
 QPushButton:hover {
     background: #33465F;
 }
+QPushButton:disabled {
+    background: #141D2E;
+    color: #475569;
+    border: 1px solid #1E293B;
+}
 #primaryButton {
     background: #2563EB;
     border: 1px solid #3B82F6;
     color: white;
-    padding: 10px;
+    padding: 9px;
 }
 #primaryButton:hover {
     background: #1D4ED8;
+}
+#cancelButton {
+    background: #7F1D1D;
+    border: 1px solid #B91C1C;
+    color: #FEE2E2;
+    padding: 9px;
+}
+#cancelButton:hover {
+    background: #991B1B;
 }
 #resetAllButton {
     background: #1E293B;
@@ -187,7 +228,7 @@ QPushButton:hover {
     background: #047857;
     border: 1px solid #059669;
     color: white;
-    padding: 10px;
+    padding: 9px;
 }
 #playButton:hover {
     background: #065F46;
@@ -206,7 +247,7 @@ QPushButton:hover {
 }
 #metricValue {
     color: #F8FAFC;
-    font-size: 16pt;
+    font-size: 15pt;
     font-weight: 700;
 }
 #metricUnit {
@@ -220,10 +261,50 @@ QPushButton:hover {
 #summary {
     color: #CBD5E1;
     font-weight: 600;
-    font-size: 9pt;
+    font-size: 8.8pt;
 }
 #separator {
     color: #263449;
+}
+QTabWidget::pane {
+    border: 1px solid #263449;
+    border-radius: 10px;
+    background: #151F31;
+    top: -1px;
+}
+QTabBar::tab {
+    background: #0F172A;
+    color: #94A3B8;
+    border: 1px solid #263449;
+    border-bottom: none;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    padding: 7px 14px;
+    margin-right: 4px;
+    font-weight: 600;
+}
+QTabBar::tab:selected {
+    background: #151F31;
+    color: #F8FAFC;
+    border-color: #38BDF8;
+}
+QTabBar::tab:hover:!selected {
+    background: #1E293B;
+    color: #E2E8F0;
+}
+QTableWidget {
+    background: #0F172A;
+    color: #E2E8F0;
+    gridline-color: #263449;
+    border: 1px solid #263449;
+    border-radius: 8px;
+}
+QHeaderView::section {
+    background: #1E293B;
+    color: #93C5FD;
+    padding: 6px;
+    border: 1px solid #263449;
+    font-weight: 700;
 }
 QSlider::groove:horizontal {
     height: 5px;
